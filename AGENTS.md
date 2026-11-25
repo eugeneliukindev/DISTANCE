@@ -16,10 +16,14 @@ foreign input at the boundary, whatever the codebase does.
 ## D - public API
 
 - D1. Extract a function, class or module when its public API is simpler
-  than the code it hides. Length alone is no reason to split.
+  than the code it hides. Length alone is no reason to split; a wrapper
+  that hides nothing is no reason either.
 - D2. Shape the contract so the caller has nothing to handle separately:
   if the goal of the call is already reached, that is success.
 - D3. A caller depends only on the methods it uses.
+- D4. Parameters go by importance: the subject first, then the options,
+  the common before the rare, the test-only last. The order is part of
+  the API.
 
 ## I - dependencies
 
@@ -53,6 +57,8 @@ foreign input at the boundary, whatever the codebase does.
   every other error up.
 - A2. Let a bug, and a failure nobody can react to, fall through to the
   single top-level handler.
+- A3. An error with a fixed message carries its facts as data and builds
+  the message from them.
 
 ## N - needed now
 
@@ -73,10 +79,23 @@ foreign input at the boundary, whatever the codebase does.
 
 ## E - evident
 
-- E1. A name states the meaning in the domain. A significant number or
-  string gets a name.
-- E2. Do the same thing the way the codebase already does it.
+- E1. A name states the meaning in the domain, one word per concept,
+  taken from the standard of the domain where it has one. A quantity
+  carries its unit. A significant number or string gets a name.
+- E2. Do the same thing the way the codebase already does it: a new thing
+  follows its closest sibling in naming, defaults, placement and errors.
 - E3. A comment explains a reason the code cannot show.
+
+## L - layout
+
+Style, not design: a formatter or a linter may hold these.
+
+- L1. Every list of the parameters keeps their order: the checks, the
+  assignments, the documentation, the calls.
+- L2. A body is a sequence of blocks, one step each, separated by a blank
+  line. A constructor: the checks of the arguments, then what the
+  arguments give, then what it makes itself. A chain of early exits is
+  one block.
 
 ## Before you reply
 
