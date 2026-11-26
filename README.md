@@ -15,11 +15,17 @@
 | [**C**](#c---contract) | Contract | The contract is written down, fulfilled and checked by a test | [C1](#c1-the-contract-is-written-in-the-public-api) [C2](#c2-every-implementation-fulfills-the-whole-contract) [C3](#c3-a-test-checks-the-contract-through-the-public-api) |
 | [**E**](#e---evident) | Evident | The code reads without surprises | [E1](#e1-a-name-says-what-it-is-and-why) [E2](#e2-the-same-thing-is-done-the-same-way) [E3](#e3-a-comment-explains-only-why) |
 
-Code is complex when a change has to be made in many places, when a lot must be kept in mind to make it, or when it is unclear what else it will break. Every rule lowers one of these three. If following a rule in a particular place adds more than it removes, it does not apply there, and the one who skips it names what it would add. When two rules pull in different directions, the earlier group wins: T and A, then C, S, I, D, N, E.
+Code is complex when a change has to be made in many places, when a lot must be kept in mind to make it, or when it is unclear what else it will break. Every rule lowers one of these three, and applies where that cost is real.
 
-> **Example:** a reference-data module that only reads and writes table rows gains nothing from an adapter and a separate layer (I1).
+**How to read the rules.** The first paragraph of each rule is its full statement, the same as in [AGENTS.md](AGENTS.md), the short version for AI agents; the rest explains and shows it. Each rule names its condition: where the condition does not hold, the rule is silent, and that is not an exception. Words after "such as" are examples, not the whole list: a case is judged by the definition beside them, not by whether it is on the list. The rules judge the code written for the task at hand: a breach seen in other code is named, not fixed along the way.
 
-The rules are written for applications with business logic and input/output: services, backends, command-line tools. In a library, a script or a user interface the same ideas hold, but handlers, adapters and use cases may be absent.
+**Always and by default.** A1, T1, S4 and the safe repeat of T3 hold always, whatever the codebase does: breaking them loses an error, data or money. Every other rule is a default and gives way in two cases: the codebase already does it another way in several places ([E2](#e2-the-same-thing-is-done-the-same-way)), or following the rule in a particular place adds more than it removes. The one who skips a rule names it and what it would add.
+
+> **Example of a silent rule:** a reference-data module that only reads and writes table rows gains nothing from an adapter and a separate layer (I1).
+
+**When rules pull apart.** First comes the question whether the thing has to exist at all (N1): the other rules shape only what the task needs. Then the earlier group wins: T and A, then C and S, then I, D and E.
+
+The rules are written for applications with business logic and input/output: services, backends, command-line tools. In a library, a script or a user interface the same ideas hold, but handlers, adapters and use cases may be absent: there a rule covers only the parts that exist.
 
 The document includes only rules that are independently written down in the guidelines of several ecosystems and do not contradict published research. The grounds for each rule are collected in the section [What the rules rest on](#what-the-rules-rest-on).
 
@@ -68,7 +74,7 @@ The principles do not depend on the language. The examples are written in Python
 | `# ...` above a method | the method's documentation |
 | `...` | code omitted |
 
-A short example shows only what relates to the rule: constructors, handlers and the rest of the code are omitted. How everything fits together is shown in the [full example](#full-example-paying-for-an-order). An example stands right after the statement it illustrates.
+A short example shows only what relates to the rule: constructors, handlers and the rest of the code are omitted. How everything fits together is shown in the [full example](#full-example-paying-for-an-order). An example stands right after the statement it illustrates. An example marked "Bad: too much" shows a rule applied where its condition does not hold.
 
 The shop types (`Order`, `Cart`, `Money` with methods `rub`, `plus`, `minus_percent`, `is_at_least` and others) are assumed to be defined already. In a language without inheritance the part of C2 about subclasses is not needed.
 
@@ -92,7 +98,9 @@ Instead of specific libraries and frameworks, the examples use placeholder types
 
 ### D1. The public API is simpler than the internals
 
-A function, class or module takes the complexity on itself: the caller makes one simple call, and the internals do all the work. A new function or class is extracted only if it hides something and its public API is simpler than the code it replaces.
+Extract a function, class or module when it hides something and its public API is simpler than the code it replaces. Length alone is no reason to split, and neither is a wrapper that only passes the call on.
+
+A function, class or module takes the complexity on itself: the caller makes one simple call, and the internals do all the work.
 
 ```python
 # Bad: the caller knows the acquirer's protocol and the order of steps
@@ -155,7 +163,7 @@ order = orders.get(order_id)
 
 ### D2. Fewer special cases
 
-Design the contract so the caller has nothing to handle separately. If the goal of the call is already reached, that is success, not an error.
+Shape the contract so the caller has nothing to handle separately: when the goal of the call is already reached, that is success. A situation the caller must react to, such as a refusal or a shortage, still reaches the caller (A1).
 
 ```python
 # Bad: removing twice (a double click in the browser) is an error everyone has to catch
@@ -178,7 +186,7 @@ class Cart:
 Do not hide situations the caller must react to (bank refusal, out of stock).
 
 ```python
-# Bad: the bank refused, but pay returned as on success - an unpaid order will go to packing
+# Bad: too much - the bank refused, but pay returned as on success: an unpaid order will go to packing
 def pay(self, order: Order, card_token: str) -> None:
     try:
         receipt = self._acquirer.charge(order.total(), card_token, order.id())
@@ -196,7 +204,7 @@ def pay(self, order: Order, card_token: str) -> None:
 
 ### D3. A narrow interface for each caller
 
-If an interface is already needed (N2) and different places use it, each of them depends only on the methods it uses.
+When several callers share an interface, each depends only on the operations it uses. With one caller, or with no interface yet (N2), there is nothing to narrow.
 
 ```python
 # Bad: the report needs one method but depends on five
@@ -224,7 +232,9 @@ If there is only one caller, do not split the interface.
 
 ### D4. Parameters go by importance
 
-The subject of the call comes first, then the options: the common before the rare, the ones only tests change last, such as a clock. Options are passed by name where the language allows. The order is part of the API: it is what every caller writes.
+Parameters go by importance: what the call acts on first, then the options, the common before the rare, the ones only tests change last. The order is part of the API.
+
+What only tests change is, for example, a clock. Options are passed by name where the language allows. The order is what every caller writes.
 
 ```python
 # Bad: what is reserved hides among the options, and the clock of the tests comes first
@@ -247,7 +257,9 @@ reserve("sku-1", 2, hold_minutes=60)
 
 ### I1. Business logic does not depend on infrastructure
 
-Infrastructure is everything the code talks to outside its own memory: storage, external services, queues, the file system, mail, the clock, the random number generator. Each such system has its own way of talking: a query language, a protocol, a data format, a library, error codes. Only the adapter knows that way.
+An external system is anything the code talks to beyond its own memory, such as a database, the network, files, the clock, randomness, the environment, another process. Its details change often, and such a change should touch one place. So a business rule and a call to an external system live in different code: only an adapter knows the system, its API is named in business terms, it is given to the code that uses it when that code is created, and it is created at the entry point. A single operation, such as the current time, is passed as a value or a function. Code with no business rule to protect, which only moves data, calls the system directly.
+
+The external systems together are the infrastructure. Each such system has its own way of talking: a query language, a protocol, a data format, a library, error codes. Only the adapter knows that way.
 
 The adapter is not there so you can switch to another external system: that happens rarely. It is there because the system's details change all the time (schema, queries, keys, library, format, error codes), and such changes must touch only the adapter.
 
@@ -291,9 +303,30 @@ class RedisCarts:  # adapter: Redis keys, commands and format are only here
 shopping = Shopping(RedisCarts(RedisClient(env("REDIS_URL"))))
 ```
 
-Infrastructure with a single operation is passed as a function parameter.
+Infrastructure with a single operation is passed as a value or a function, without a class and an interface.
 
-> **Example:** `is_expired(coupon, now)` receives the current time as an argument instead of reading the clock itself.
+```python
+# Bad: too much - an interface, a class and wiring for the sake of one operation
+class Clock(Interface):
+    def today(self) -> date: ...
+
+class SystemClock(Clock):
+    def today(self) -> date:
+        return today()
+
+class Coupons:
+    def __init__(self, clock: Clock) -> None:
+        self._clock = clock
+
+    def is_expired(self, coupon: Coupon) -> bool:
+        return coupon.valid_until() < self._clock.today()
+```
+
+```python
+# Good: the current date comes in as a value; the handler reads the clock
+def is_expired(coupon: Coupon, on: date) -> bool:
+    return coupon.valid_until() < on
+```
 
 The rule applies where there are business rules: the adapter protects them from the details of the external system. Code that only moves data between a request and storage and decides nothing needs no adapter and no separate layer.
 
@@ -301,7 +334,9 @@ The rule applies where there are business rules: the adapter protects them from 
 
 ### I2. No cycles between packages
 
-Imports between packages form no cycles. A cycle is broken in one of two ways: a package describes its public API in its own terms and stops knowing about its neighbor, or the interface is moved into the package that uses it.
+Dependencies between packages run one way: imports form no cycle.
+
+A cycle is broken in one of two ways: a package describes its public API in its own terms and stops knowing about its neighbor, or the interface is moved into the package that uses it.
 
 ```
 # Bad
@@ -328,7 +363,9 @@ shop/
 
 ### S1. Every piece of knowledge has one owner
 
-Knowledge is a decision that could have been different: a business rule, a format, an algorithm, a choice of provider. Code is split by knowledge, not by execution steps. Each piece of knowledge lives in exactly one place (a function, class or module); knowledge that changes together lives together.
+A decision is anything that could have been otherwise, such as a business rule, a format, a threshold, an algorithm, a choice of provider. Every decision is written in one place. Code that looks alike but changes for different reasons is two decisions and stays separate.
+
+Such a decision is a piece of knowledge. Code is split by knowledge, not by execution steps; the one place is a function, class or module, and knowledge that changes together lives together.
 
 ```python
 # Bad: "free from 5000" lives in two places
@@ -373,7 +410,9 @@ REPORT_PAGE_SIZE = 20
 
 ### S2. Only the owner changes an invariant
 
-State with an invariant is closed inside the owning object. From outside it is changed only through the owner's methods, and the owner checks the transition. The caller says what to do instead of deciding for the owner.
+An invariant is a condition that state must always meet. State with an invariant is changed only by its owner's method, and the owner checks the transition; a change that fails leaves the state as it was. Data with no invariant needs no such guard.
+
+Such state is closed inside the owning object. The caller says what to do instead of deciding for the owner.
 
 ```python
 # Bad: the status is written from outside, the transition rule is bypassed
@@ -394,9 +433,13 @@ order.ship(tracking_number)
 orders.save(order)
 ```
 
+> **Example:** `Order.ship` checks the status before it changes any field, so a refused shipment leaves the order as it was. `Receipt` has no condition that ties its fields together, so it has no guarding methods.
+
 ### S3. Less mutable state
 
-The less state a program has that can be changed, the fewer situations it can end up in. There is no global mutable state: everything the result depends on comes in as a parameter or is given when the object is created. The clock, the random number generator and the environment variables are such inputs too. Data that has no reason to change is immutable.
+Everything a result depends on arrives as a parameter or is given when the object is created; nothing is read from state that any code can change. Data that has no reason to change is immutable.
+
+The less state a program has that can be changed, the fewer situations it can end up in. The clock, the random number generator and the environment variables are inputs of a result too.
 
 ```python
 # Bad: any code changes the discount at any moment, and the call to price does not show it
@@ -414,7 +457,7 @@ def price(order: Order, discount_percent: int) -> Money:
 
 ### S4. Every resource has one owner that releases it
 
-A resource (a connection, a file, a lock, a background task) is released by the code that acquired it, on every path, an error included. Code that receives a resource from outside uses it and does not release it. When a resource is handed over together with the duty to release it, the contract says so (C1).
+A resource is anything that must be given back, such as a connection, a file, a lock, a background task, a temporary directory. The code that acquires it releases it on every path, an error included. Code that receives a resource does not release it, unless the contract hands that duty over (C1).
 
 ```python
 # Bad: an error in the middle of the export leaves the file open
@@ -444,7 +487,9 @@ def export(orders: list[Order], path: str) -> None:
 
 ### T1. Foreign data is parsed into value objects at the boundary
 
-A foreign format (request JSON, a table row, an external API response, a value from Redis) is parsed once into value objects that guarantee correctness. Incoming requests are parsed by the handler, infrastructure responses by the adapter. Business logic does not re-validate data and does not read foreign formats.
+Foreign data is anything that reaches the code from outside its own memory, such as a request, a table row, an API response, a settings file, a command-line argument. Parse it once, where it enters, into your own type that guarantees validity; a value that needs no check stays as it is. Inside, trust the types and do not check again.
+
+The type is a value object. Incoming requests are parsed by the handler, infrastructure responses by the adapter. Business logic does not read foreign formats.
 
 ```python
 # Bad: raw JSON goes into business logic, and every function validates it again
@@ -476,9 +521,22 @@ class Delivery:
 delivery.set_address(order_id, PostalCode(zip_from_request))
 ```
 
+> **Example:** a settings file and a command-line argument are foreign data too: the entry point parses them once into a `Settings` object, and nothing inside reads the raw file or the environment.
+
+```python
+# Bad: too much - PostalCode already guarantees six digits, and the check is repeated inside
+class Delivery:
+    def estimate_days(self, postal_code: PostalCode) -> int:
+        if len(postal_code.value) != 6:
+            raise InvalidAddress(postal_code.value)
+        ...
+```
+
 ### T2. Foreign errors are translated into ours in the adapter
 
-The adapter translates an error of a library or external API that the caller can react to (a refusal, an unavailable service) into its own exception, once. Business logic sees only that exception. The adapter does not touch the other errors (A2). The same holds in the opposite direction: business logic errors are translated into the response to the client (an HTTP status, an exit code, a message) by the handler, and only by it.
+Where you call an external system, translate its error the caller can react to, such as a refusal or an outage, into your own error. Its other errors stay as they are (A2): an answer that shows your own bug is not an outage. In the other direction, your own errors become a reply to the client only in the code that takes the client's request.
+
+The place of the call is the adapter, and it translates once: business logic sees only our exception. The code that takes the client's request is the handler: only it turns business logic errors into an HTTP status, an exit code or a message.
 
 ```python
 # Bad: a foreign response and a foreign error escape from the adapter into business logic
@@ -498,14 +556,18 @@ class Fulfillment:
 ```python
 # Good: the adapter returns the tracking number or raises its own exception
 class CourierApiShipping:
-    # Hands the parcel to the courier, returns the tracking number. Failure or refusal -> ShippingUnavailable.
+    # Hands the parcel to the courier, returns the tracking number.
+    # Network failure or courier outage -> ShippingUnavailable.
     def ship(self, parcel: Parcel) -> str:
         try:
             result = self._http.post("/v2/shipments", parcel_to_json(parcel), headers={})
         except NetworkError as error:
             raise ShippingUnavailable(error)
-        if result.status != 201:
+        if result.status >= 500:
             raise ShippingUnavailable(result.status)
+        if result.status != 201 or result.body is None or "tracking" not in result.body:
+            # Our request is wrong or the courier changed its API: a bug, not an outage (A2).
+            raise CourierProtocolError(result.status)
         return result.body["tracking"]
 
 class Fulfillment:
@@ -518,11 +580,13 @@ class Fulfillment:
 
 ### T3. A call to an external system has a time limit, and a repeat is safe
 
-An external system may not answer at all, and waiting without a limit holds the request, the connection and the thread. Every call to it has a time limit, set on the client or on the call.
+A call that can wait without end, such as a call over the network or to another process, has a time limit. A call that ran out of time may still have been done, so it is repeated only when the repeat is safe: the operation is idempotent by nature, or carries a key by which the system recognizes the repeat.
+
+An external system may not answer at all, and waiting without a limit holds the request, the connection and the thread. The limit is set on the client or on the call.
 
 > **Example:** `HttpClient(base_url=env("ACQUIRER_URL"), timeout_seconds=10)` at the entry point: an acquirer that hangs fails the payment in 10 seconds instead of holding the request until the customer gives up.
 
-A call that ran out of time may still have been done. So it is repeated only when a repeat is safe: the operation is idempotent by nature (a read, setting a value) or carries a key by which the external system recognizes the repeat. Other calls are not repeated automatically.
+Idempotent by nature are, for example, a read and setting a value. Other calls are not repeated automatically.
 
 ```python
 # Bad: the answer was lost on the way, the bank charged the card, and the repeat charges it again
@@ -548,7 +612,9 @@ def pay(self, order: Order, card_token: str) -> Receipt:
 
 ### A1. An error is handled or passed up
 
-An error must not be lost. Code either does something meaningful with it or hands it to the caller. There are no empty handlers. Handle only the error you expect and know what to do with: handling "everything" also hides the errors the author did not think of.
+Handle only the error you expect and know what to do with. Pass every other error up; never drop one.
+
+Code either does something meaningful with an error or hands it to the caller. There are no empty handlers, and handling "everything" also hides the errors the author did not think of.
 
 ```python
 # Bad: the error is swallowed, the receipt is not sent, and there is no trace anywhere
@@ -568,7 +634,9 @@ except MailUnavailable:
 
 ### A2. A bug is not caught
 
-A bug (a broken contract, an impossible state) and a failure there is nothing to answer with (the database is down) are not turned into an ordinary result. They pass as is to the single top-level handler, which logs them and answers 500. This way a bug is visible at once and where it arose, not later in wrong data.
+A bug, and a failure nobody can react to, are not turned into an ordinary result: they fall through to the single top-level handler, which reports them. Where there is no caller, as in a background task or a queue consumer, that code is the top-level handler and reports the error itself.
+
+A bug is, for example, a broken contract or an impossible state; a failure nobody can react to is, for example, a database that is down. The top-level handler writes them to the log, and in a service it answers 500. This way a bug is visible at once and where it arose, not later in wrong data.
 
 ```python
 # Bad: the bug is hidden, the customer sees a zero total
@@ -585,7 +653,7 @@ def total(order: Order) -> Money:
     return sum_lines(order.lines())
 ```
 
-Where there is no caller to pass an error to, as in a background task or a consumer of a queue, that code is the top-level handler: it logs the error and goes on. An error that is not passed up is reported, never lost.
+A background task or a queue consumer writes the error to the log and goes on: an error that is not passed up is reported, never lost.
 
 One call can meet all three kinds of errors: an expected one (A1), one translated by the adapter (T2) and one that is not caught (A2).
 
@@ -601,7 +669,9 @@ def ship(self, order: Order) -> None:
 
 ### A3. An error carries its facts as data
 
-An error with a fixed message takes its facts as fields and builds the message from them. The caller reacts to the fields, not to the text, and the facts stay with the error wherever it travels.
+An error class whose message follows one template takes its facts as fields and builds the message from them, so a caller reads the fields, not the text. An error with no facts needs no fields.
+
+The facts stay with the error wherever it travels.
 
 ```python
 # Bad: the facts exist only in the text; to offer what is left, the caller parses the message
@@ -622,13 +692,17 @@ class OutOfStock(Exception):
 raise OutOfStock(sku, wanted=quantity, left=stock.left(sku))
 ```
 
+> **Example:** `PaymentDeclined` carries no facts, so it has no fields.
+
 ---
 
 ## N - Needed now
 
 ### N1. Only what is needed now
 
-Do not add features, parameters, settings or extension points the current task does not require. "Might come in handy" is not a reason.
+Write only what the task requires; what the always-rules demand is part of the task. Think ahead only where a later change is expensive because others already depend on it, such as data already stored or an API others already call. Data that outlives the code that wrote it carries the version of its format.
+
+Features, parameters, settings and extension points the current task does not require are not added. "Might come in handy" is not a reason.
 
 ```python
 # Bad: flexibility "for the future"
@@ -647,21 +721,25 @@ Generalize the shape of the public API, not the set of features.
 
 > **Example:** `ship(parcel)` fits any shipment, while `ship_vip_order(order)` has to be repeated for every new case.
 
-Think ahead only about what is expensive to change later: the format of stored data and our HTTP API for external consumers.
+Thinking ahead pays where a later change is expensive, for example in the format of stored data and in our API for external consumers.
 
 > **Example:** an amount is stored together with its currency from the start: adding a currency to millions of rows already written is expensive, while renaming a method is cheap.
 
-Stored data carries the version of its format: then new code reads what old code wrote.
+Data that outlives the code that wrote it carries the version of its format: then new code reads what old code wrote.
+
+> **Example:** an order row and a message in a queue are read by the next release and carry a version; a value kept in the memory of one process dies with its code and needs none.
 
 ### N2. An interface only where a second implementation is real
 
-Introduce an interface only when there really is more than one implementation:
+Introduce an interface when there are two implementations now; a test fake counts (C3). While there is one, depend on the class: extracting the interface later is a mechanical change.
+
+There are two implementations now in cases such as:
 - a fake for tests;
 - a second provider or a second database;
 - several variants of behavior already now, for example payment methods;
 - a replacement that has already been decided.
 
-"Might come in handy" is not a reason. While there is one implementation, the caller depends on the class directly. When a second one appears, the interface is extracted from the existing class, and that is a mechanical change: the caller already uses only its public API. In practice the second implementation comes quickly: a use case is tested on a fake (C3), so its adapters get an interface with the first test. The incoming side needs no interface: a request from a user or an external client is taken by a handler, which calls business logic itself (T1).
+"Might come in handy" is not a reason. Extracting the interface later is mechanical because the caller already uses only the public API of the class. In practice the second implementation comes quickly: a use case is tested on a fake (C3), so its adapters get an interface with the first test. The incoming side needs no interface: a request from a user or an external client is taken by a handler, which calls business logic itself (T1).
 
 ```python
 # Bad: an interface for the sake of a single implementation
@@ -693,7 +771,7 @@ class InMemoryOrders(Orders): ...
 
 ### C1. The contract is written in the public API
 
-Everything the caller must know that is not visible from the name and types is written in the method's documentation: behavior in special cases, units, call order, exceptions.
+In the documentation of a public method, write what a caller must know and cannot read from the name and types, such as a special case, a unit, an error, an order of calls, a duty to release a resource. When the name and types say it all, write nothing. A contract that code outside yours already relies on is not broken silently: a breaking change is named as one.
 
 ```python
 # Bad: what happens when stock runs short and how to release a reservation is unknown
@@ -708,9 +786,17 @@ def reserve(self, sku: str, quantity: int) -> bool: ...
 def reserve(self, sku: str, quantity: int) -> bool: ...
 ```
 
+```python
+# Bad: too much - the comment repeats the name and the types
+# Returns the order by its id, or None if there is no such order.
+def get(self, order_id: str) -> Order | None: ...
+```
+
+> **Example of a breaking change:** `reserve` starts to raise `OutOfStock` instead of returning `False`. Code outside ours relies on `False`, so the change is announced as breaking, not slipped in.
+
 ### C2. Every implementation fulfills the whole contract
 
-An implementation does not require more from the caller than the interface does, does not promise less, and raises no exceptions outside the contract. If an implementation cannot fulfill the contract, change the contract or split the interface.
+Every implementation fulfills the whole contract: it asks no more of the caller, promises no less, and raises no error outside it. If it cannot, change the contract or split the interface. A use an implementation cannot serve is refused by its type or when it is created, not only in the docs. A subclass is an implementation too: inherit only from a class made for it, otherwise hold the object in a field.
 
 ```python
 # Bad: the implementation refuses a part of the contract
@@ -760,7 +846,9 @@ class OrderLines:
 
 ### C3. A test checks the contract through the public API
 
-A test calls the code the same way a caller does and checks the result. A test does not check private fields or the order of internal calls. Infrastructure is replaced with a fake (N2), not with mocks.
+A test calls the public API and checks the result, not private fields or the order of inner calls. Your own fast code is real in a test. An external system is replaced by a fake, or stays real where it is fast and repeatable enough to run on every change. A fake and the real adapter pass the same contract test.
+
+A test calls the code the same way a caller does. The replacement is a fake (N2), not a mock: a mock checks calls, and calls are internals.
 
 ```python
 # Bad: the test is tied to the internals
@@ -784,6 +872,8 @@ Our own code that runs fast and without external systems is not replaced in a te
 
 > **Example:** `Order` and `Money` are real in a test, only the order storage is replaced.
 
+> **Example:** a database that starts in a container next to the tests within a second may stay real; an acquirer that is slow, costs money and answers differently each time gets a fake.
+
 The fake and the real adapter are checked by the same test of the interface's contract, otherwise the fake drifts away from the real one.
 
 ```python
@@ -805,7 +895,7 @@ def test_postgres_orders_keep_the_contract() -> None:  # slow: needs a real data
 
 ### E1. A name says what it is and why
 
-A name states the meaning in the domain, not the data type and not the internals. Significant numbers and strings get names.
+A name states the meaning in the domain, not the type or the internals. One concept has one word, taken from the standard of the domain where it has one. A quantity carries its unit. A number or string that stands for a decision gets a name; one that explains itself does not.
 
 ```python
 # Bad
@@ -827,7 +917,13 @@ def price_after_loyalty_discount(order: Order, customer: Customer) -> Money:
     return order.total()
 ```
 
-One concept has one word, the same in the code, the documentation and the public API. Where the domain has a standard, the word is taken from it. A quantity carries its unit.
+```python
+# Bad: too much - the names say nothing the values do not
+ZERO_RUB = Money.rub(0)
+FIRST_LINE_INDEX = 0
+```
+
+The word for a concept is the same in the code, the documentation and the public API.
 
 ```python
 # Bad: one person, three words; and is the hold in minutes or in seconds?
@@ -845,7 +941,9 @@ def hold(sku: str, hold_minutes: int) -> None: ...
 
 ### E2. The same thing is done the same way
 
-One task is solved one way across the system: the same method names, one way to say "no value" and "error". New code follows the established way: a new thing follows its closest sibling in naming, defaults, placement and errors.
+One task is solved one way across the system: a new thing follows its closest sibling, such as in naming, defaults, placement and errors.
+
+The same method names, one way to say "no value" and "error": new code follows the established way.
 
 ```python
 # Bad: three adapters - three ways to say "not found"
@@ -871,7 +969,7 @@ class PostgresOrders:
     def get(self, order_id: str) -> Order | None: ...
 ```
 
-If the established way violates another rule, new code still follows it, and the discrepancy is named explicitly: changing the architecture is decided by the team, not by the author of a single change. The exceptions are A1 and T1: new code passes errors up and validates foreign input, whatever the project's convention is.
+If the established way violates another rule, new code still follows it, and the discrepancy is named explicitly: changing the architecture is decided by the team, not by the author of a single change. The exceptions are the rules that hold always, A1, T1, S4 and the safe repeat of T3: new code passes errors up, validates foreign input, releases what it acquired and repeats only safe calls, whatever the project's convention is.
 
 ```python
 # In the project all adapters raise an exception on "not found"
@@ -891,7 +989,7 @@ class PostgresShipments:
 
 ### E3. A comment explains only "why"
 
-Inside code, a comment explains a reason the code cannot show. Retelling the code in a comment is forbidden.
+A comment explains a reason the code cannot show. It does not retell the code.
 
 ```python
 # Bad
@@ -940,7 +1038,7 @@ Legend
   <---      result of the step
   .....     what went wrong -> what is raised -> response to the client (chosen by the handler)
 
-Foreign errors (HTTP 402, network failure, malformed JSON) are written in words:
+Foreign errors (HTTP 402, network failure) are written in words:
 they never go past the adapter; !OurException is raised instead.
 
 ==============================================================================
@@ -967,7 +1065,8 @@ they never go past the adapter; !OurException is raised instead.
    |       --POST /v1/charges--> (Acquirer)
    |<---- <Receipt pay_77, 990 RUB>           response JSON -> Receipt
    |       HTTP 402 ......................... !PaymentDeclined -> 402
-   |       network, timeout, 5xx, bad JSON .. !PaymentUnavailable -> 503
+   |       network, timeout, 5xx ............ !PaymentUnavailable -> 503
+   |       any other answer ................. !AcquirerProtocolError -> 500
    |
    |-4-> <Order>.mark_paid(<Receipt>)                           entity
    |       NEW -> PAID
@@ -1021,6 +1120,9 @@ class PaymentUnavailable(Exception): ...
 **payments/http_acquirer.py** - adapter to the acquirer. Only it knows the URL, request fields and response codes.
 
 ```python
+# Our request is wrong or the acquirer changed its API. A bug: nobody catches it.
+class AcquirerProtocolError(Exception): ...
+
 class HttpAcquirer:
     def __init__(self, http: HttpClient) -> None:
         self._http = http
@@ -1041,8 +1143,10 @@ class HttpAcquirer:
             raise PaymentUnavailable(error)  # [T2] foreign error -> ours
         if result.status == 402:
             raise PaymentDeclined()
-        if result.status != 200 or result.body is None or "id" not in result.body:
+        if result.status >= 500:
             raise PaymentUnavailable()
+        if result.status != 200 or result.body is None or "id" not in result.body:
+            raise AcquirerProtocolError(result.status)  # [A2] our bug or a changed API: goes up as is
         return Receipt(result.body["id"], amount)  # [T1] foreign JSON -> our Receipt
 ```
 
@@ -1252,7 +1356,7 @@ There are no strictly proven rules in code design. Almost all studies show a cor
 | I1 | Microsoft .NET Architecture Guides (dependency inversion, persistence ignorance); Azure Architecture Center; AWS Prescriptive Guidance. Objection: Google Go Style advises against wrapping clients in your own interfaces | There are no comparative studies, so the rule is conditional |
 | I2 | C++ Core Guidelines SF.9; in Go cycles between packages are forbidden by the compiler | Components in cycles have twice as many failures (Zimmermann & Nagappan 2007, Windows Server 2003) |
 | S1 | C++ Core Guidelines ES.3; Microsoft .NET Architecture Guides; OWASP ASVS 1.1.6; Linux kernel coding style. Caveat about similar code: Go Proverbs, Google Testing Blog | Copies changed inconsistently are harmful (Juergens et al. 2009); the other copies add no bugs (Rahman et al. 2010; Kapser & Godfrey 2008) |
-| S2 | C++ Core Guidelines C.2, C.40; Effective Java 16; Rust API Guidelines C-VALIDATE; .NET Design Guidelines | There are few direct studies |
+| S2 | C++ Core Guidelines C.2, C.40; Effective Java 16; Rust API Guidelines C-VALIDATE; .NET Design Guidelines. A failed change leaves the state as it was: Effective Java 76; The Rustonomicon (Exception Safety) | There are few direct studies |
 | S3 | C++ Core Guidelines I.2, Con.1; Effective Java 17; Google Python Style; NASA/JPL Power of Ten, rule 6; Twelve-Factor App | 97% of concurrency bugs, not counting deadlocks, are a violation of atomicity or of the order of access to shared state (Lu et al. 2008) |
 | S4 | C++ Core Guidelines R.1, E.6; Effective Java 9; The Rust Book, ch. 15 (Drop); Effective Go (Defer); PEP 343 | There are few direct studies |
 | T1 | OWASP Input Validation Cheat Sheet; OWASP ASVS 5.1; SEI CERT MET00-J; The Rust Book, ch. 9; Effective Java 49; C++ Core Guidelines I.4 | Vulnerabilities from unvalidated input rank 1, 3, 5 and 7 in the CWE Top 25 for 2024 |
@@ -1263,7 +1367,7 @@ There are no strictly proven rules in code design. Almost all studies show a cor
 | A3 | Effective Java 75; Rust API Guidelines C-GOOD-ERR; .NET Design Guidelines (Designing Custom Exceptions) | There are no direct studies |
 | N1 | Google Engineering Practices; Google Testing Blog; C++ Core Guidelines Per.7; Google Go Style (least mechanism) | Most users set only 6-17% of the configuration parameters (Xu et al. 2015) |
 | N2 | Go Code Review Comments; Google Go Style; .NET Design Guidelines; C++ Core Guidelines T.1 | There are no direct studies |
-| C1 | C++ Core Guidelines I.5, I.7; Effective Java 56, 74; Rust API Guidelines C-FAILURE; .NET Design Guidelines; Google Go Style; AWS Well-Architected | A mismatch between documentation and code can be a bug (Tan et al. 2007) |
+| C1 | C++ Core Guidelines I.5, I.7; Effective Java 56, 74; Rust API Guidelines C-FAILURE; .NET Design Guidelines; Google Go Style; AWS Well-Architected. A breaking change is named: Semantic Versioning; Google AIP-180 | A mismatch between documentation and code can be a bug (Tan et al. 2007) |
 | C2 | C++ Core Guidelines C.120; Google C++ Style; Effective Java 10, 18, 19; .NET Design Guidelines; Go and Rust have no inheritance | Files with broken inheritance have 35-503% more bugs (Mo et al. 2019); experiments on inheritance depth contradict each other (Daly et al. 1996; Prechelt et al. 2003) |
 | C3 | Software Engineering at Google, ch. 12-13; Google Testing Blog. This is one ecosystem | 51% of changes to mocks are forced by a change in production code (Spadini et al. 2019) |
 | E1 | C++ Core Guidelines ES.45, NL.19; .NET Design Guidelines; SEI CERT DCL06-C; Linux kernel coding style; Swift API Design Guidelines (Use Terminology Well); Google AIP-141 and Prometheus naming (the unit in the name) | With words instead of abbreviations bugs are found 14-19% faster (Hofmeister et al. 2017; Schankin et al. 2018); names that do not match the code are seen by developers as poor practice (Arnaoudova et al. 2016), and flawed names go with more static analysis warnings (Butler et al. 2010) |
@@ -1285,6 +1389,6 @@ There are no strictly proven rules in code design. Almost all studies show a cor
 
 ### Sources
 
-Guidelines: [C++ Core Guidelines](https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines), [Effective Java](https://www.informit.com/store/effective-java-9780134686097), [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments), [Go Proverbs](https://go-proverbs.github.io), [Google Go Style](https://google.github.io/styleguide/go/decisions), [Google C++ Style](https://google.github.io/styleguide/cppguide.html), [Google Python Style](https://google.github.io/styleguide/pyguide.html), [Google Engineering Practices](https://google.github.io/eng-practices/review/), [Software Engineering at Google](https://abseil.io/resources/swe-book), [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/checklist.html), [The Rust Book, ch. 9](https://doc.rust-lang.org/book/ch09-03-to-panic-or-not-to-panic.html), [.NET Design Guidelines](https://learn.microsoft.com/dotnet/standard/design-guidelines/), [.NET Architecture Guides](https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/architectural-principles), [Azure Architecture Center](https://learn.microsoft.com/azure/architecture/guide/design-principles/design-for-evolution), [PEP 8](https://peps.python.org/pep-0008), [PEP 20](https://peps.python.org/pep-0020), [.NET CA1031](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1031), [SEI CERT ERR00-J](https://cmu-sei.github.io/secure-coding-standards/sei-cert-oracle-coding-standard-for-java/rules/exceptional-behavior-err/err00-j), [OWASP Input Validation Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html), [CWE Top 25](https://cwe.mitre.org/top25/archive/2024/2024_top25_list), [Linux kernel coding style](https://kernel.org/doc/html/latest/process/coding-style.html), [Twelve-Factor App](https://12factor.net), [Swift API Design Guidelines](https://www.swift.org/documentation/api-design-guidelines/), [Go context package](https://pkg.go.dev/context), [.NET Parameter Design](https://learn.microsoft.com/dotnet/standard/design-guidelines/parameter-design), [.NET Designing Custom Exceptions](https://learn.microsoft.com/previous-versions/dotnet/netframework-3.5/ms229064(v=vs.90)), [Rust API Guidelines C-GOOD-ERR](https://rust-lang.github.io/api-guidelines/interoperability.html), [Google AIP-141](https://google.aip.dev/141), [Prometheus naming](https://prometheus.io/docs/practices/naming/), [Effective Go](https://go.dev/doc/effective_go#defer), [The Rust Book, ch. 15](https://doc.rust-lang.org/book/ch15-03-drop.html), [PEP 343](https://peps.python.org/pep-0343), [AWS Builders' Library: timeouts and retries](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/), [AWS Builders' Library: safe retries](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/), [Google SRE Book, ch. 22](https://sre.google/sre-book/addressing-cascading-failures/), [Azure Retry pattern](https://learn.microsoft.com/azure/architecture/patterns/retry), [gRPC deadlines](https://grpc.io/docs/guides/deadlines/), [Google AIP-155](https://google.aip.dev/155).
+Guidelines: [C++ Core Guidelines](https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines), [Effective Java](https://www.informit.com/store/effective-java-9780134686097), [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments), [Go Proverbs](https://go-proverbs.github.io), [Google Go Style](https://google.github.io/styleguide/go/decisions), [Google C++ Style](https://google.github.io/styleguide/cppguide.html), [Google Python Style](https://google.github.io/styleguide/pyguide.html), [Google Engineering Practices](https://google.github.io/eng-practices/review/), [Software Engineering at Google](https://abseil.io/resources/swe-book), [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/checklist.html), [The Rust Book, ch. 9](https://doc.rust-lang.org/book/ch09-03-to-panic-or-not-to-panic.html), [.NET Design Guidelines](https://learn.microsoft.com/dotnet/standard/design-guidelines/), [.NET Architecture Guides](https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/architectural-principles), [Azure Architecture Center](https://learn.microsoft.com/azure/architecture/guide/design-principles/design-for-evolution), [PEP 8](https://peps.python.org/pep-0008), [PEP 20](https://peps.python.org/pep-0020), [.NET CA1031](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1031), [SEI CERT ERR00-J](https://cmu-sei.github.io/secure-coding-standards/sei-cert-oracle-coding-standard-for-java/rules/exceptional-behavior-err/err00-j), [OWASP Input Validation Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html), [CWE Top 25](https://cwe.mitre.org/top25/archive/2024/2024_top25_list), [Linux kernel coding style](https://kernel.org/doc/html/latest/process/coding-style.html), [Twelve-Factor App](https://12factor.net), [Swift API Design Guidelines](https://www.swift.org/documentation/api-design-guidelines/), [Go context package](https://pkg.go.dev/context), [.NET Parameter Design](https://learn.microsoft.com/dotnet/standard/design-guidelines/parameter-design), [.NET Designing Custom Exceptions](https://learn.microsoft.com/previous-versions/dotnet/netframework-3.5/ms229064(v=vs.90)), [Rust API Guidelines C-GOOD-ERR](https://rust-lang.github.io/api-guidelines/interoperability.html), [Google AIP-141](https://google.aip.dev/141), [Prometheus naming](https://prometheus.io/docs/practices/naming/), [Effective Go](https://go.dev/doc/effective_go#defer), [The Rust Book, ch. 15](https://doc.rust-lang.org/book/ch15-03-drop.html), [PEP 343](https://peps.python.org/pep-0343), [AWS Builders' Library: timeouts and retries](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/), [AWS Builders' Library: safe retries](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/), [Google SRE Book, ch. 22](https://sre.google/sre-book/addressing-cascading-failures/), [Azure Retry pattern](https://learn.microsoft.com/azure/architecture/patterns/retry), [gRPC deadlines](https://grpc.io/docs/guides/deadlines/), [Google AIP-155](https://google.aip.dev/155), [The Rustonomicon](https://doc.rust-lang.org/nomicon/exception-safety.html), [Semantic Versioning](https://semver.org), [Google AIP-180](https://google.aip.dev/180).
 
 Research: [Mo et al. 2019](https://www.cs.drexel.edu/~yc349/papers/2019/tse2019.pdf), [Yuan et al. 2014](https://gwern.net/doc/cs/algorithm/2014-yuan.pdf), [Zimmermann & Nagappan 2007](https://thomas-zimmermann.com/publications/files/zimmermann-issre-2007.pdf), [Juergens et al. 2009](https://ar5iv.labs.arxiv.org/html/1701.05472), [Rahman et al. 2010](https://www.microsoft.com/en-us/research/publication/clones-what-is-that-smell/), [Kapser & Godfrey 2008](https://cormack.uwaterloo.ca/~migod/papers/2008/emse08-ClonePatterns.pdf), [Lu et al. 2008](https://www.cs.columbia.edu/~junfeng/10fa-e6998/papers/concurrency-bugs.pdf), [Xu et al. 2015](https://cseweb.ucsd.edu/~tixu/papers/fse15.pdf), [Tan et al. 2007](https://www.cs.purdue.edu/homes/lintan/publications/icomment_sosp07.pdf), [Spadini et al. 2019](https://d-nb.info/1174174781/34), [Hofmeister et al. 2017](https://www.se.cs.uni-saarland.de/publications/docs/HoSeHo17.pdf), [Schankin et al. 2018](https://brains-on-code.github.io/descriptive-compound-identifier-names.pdf), [Ray et al. 2016](https://arxiv.org/abs/1506.01159), [Prechelt et al. 2001](https://ps.ipd.kit.edu/180_778.php), [Prechelt et al. 2003](https://ps.ipd.kit.edu/180_837.php), [Hall et al. 2014](https://uhra.herts.ac.uk/handle/2299/14912), [Fucci et al. 2017](https://arxiv.org/abs/1611.05994), [de Padua & Shang 2018](https://ece.uwaterloo.ca/~wshang/pubs/MSR2018_GUI.pdf), [Rice et al. 2017](https://research.google/pubs/detecting-argument-selection-defects/), [Arnaoudova et al. 2016](https://doi.org/10.1007/s10664-014-9350-8), [Butler et al. 2010](https://core.ac.uk/download/82911858.pdf).

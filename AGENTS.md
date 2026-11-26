@@ -1,108 +1,176 @@
 # DISTANCE
 
-Code design rules for any language.
+Code design rules for any language. Keep your distance: every piece of
+code knows as little as possible about the others.
 
-## Exceptions
+## How to read the rules
 
-A rule gives way in two cases only. In both, name the rule in your reply.
+Code is costly when a change must be made in many places, when a lot
+must be kept in mind to make it, or when it is unclear what else it
+will break. Every rule lowers one of these three, and applies where
+that cost is real.
+
+- Each rule names its condition. Where the condition does not hold, the
+  rule is silent: that is not an exception and needs no remark.
+- Words after "such as" are examples, not the whole list. Judge a case
+  by the definition beside them, not by whether it is on the list.
+- The rules judge the code you write for the task. A breach you see in
+  other code gets one line in your reply, not a fix.
+- The rules are worded for programs with business rules and
+  input/output. A library, a script or a user interface may have no
+  handler, adapter or entry point: there a rule covers only the parts
+  that exist.
+
+## Always and by default
+
+A1, T1, S4 and the safe repeat of T3 hold always, whatever the codebase
+does: breaking them loses an error, data or money.
+
+Every other rule is a default and gives way in two cases. In both, say
+so in one line of your reply.
 
 1. The codebase already does it another way in several places: follow
    the codebase and leave existing code as it is.
 2. Following the rule here adds more than it removes: skip it here, and
    name what it would add.
 
-A1 and T1 have no exceptions: new code passes errors up and validates
-foreign input at the boundary, whatever the codebase does.
+## When rules pull apart
 
-When two rules pull apart, the earlier group wins: T and A, then C, S,
-I, D, N, E.
+First ask whether the thing has to exist at all (N1): the other rules
+shape only what the task needs. Then the earlier group wins: T and A,
+then C and S, then I, D and E.
 
 ## D - public API
 
-- D1. Extract a function, class or module when its public API is simpler
-  than the code it hides. Length alone is no reason to split; a wrapper
-  that hides nothing is no reason either.
+- D1. Extract a function, class or module when it hides something and
+  its public API is simpler than the code it replaces. Length alone is
+  no reason to split, and neither is a wrapper that only passes the
+  call on.
 - D2. Shape the contract so the caller has nothing to handle separately:
-  if the goal of the call is already reached, that is success.
-- D3. A caller depends only on the operations it uses.
-- D4. Parameters go by importance: the subject first, then the options,
-  the common before the rare, the test-only last. The order is part of
-  the API.
+  when the goal of the call is already reached, that is success. A
+  situation the caller must react to, such as a refusal or a shortage,
+  still reaches the caller (A1).
+- D3. When several callers share an interface, each depends only on the
+  operations it uses. With one caller, or with no interface yet (N2),
+  there is nothing to narrow.
+- D4. Parameters go by importance: what the call acts on first, then
+  the options, the common before the rare, the ones only tests change
+  last. The order is part of the API.
 
 ## I - dependencies
 
-- I1. A business rule and a call to an external system (database,
-  network, files, clock, randomness, environment) live in different
-  code. Only an adapter knows the external system: its API is named in
-  business terms, it is given to the code that uses it when that code is
-  created, and it is created at the entry point. Code that only moves
-  data stays without an adapter.
-- I2. Dependencies between packages run one way.
+- I1. An external system is anything the code talks to beyond its own
+  memory, such as a database, the network, files, the clock,
+  randomness, the environment, another process. Its details change
+  often, and such a change should touch one place. So a business rule
+  and a call to an external system live in different code: only an
+  adapter knows the system, its API is named in business terms, it is
+  given to the code that uses it when that code is created, and it is
+  created at the entry point. A single operation, such as the current
+  time, is passed as a value or a function. Code with no business rule
+  to protect, which only moves data, calls the system directly.
+- I2. Dependencies between packages run one way: imports form no cycle.
 
 ## S - single owner
 
-- S1. Every decision (a rule, a format, a threshold) is written in one
-  place. Similar code that changes for different reasons stays separate.
-- S2. State with an invariant is changed only by its owner's method,
-  and the owner checks the transition.
+- S1. A decision is anything that could have been otherwise, such as a
+  business rule, a format, a threshold, an algorithm, a choice of
+  provider. Every decision is written in one place. Code that looks
+  alike but changes for different reasons is two decisions and stays
+  separate.
+- S2. An invariant is a condition that state must always meet. State
+  with an invariant is changed only by its owner's method, and the
+  owner checks the transition; a change that fails leaves the state as
+  it was. Data with no invariant needs no such guard.
 - S3. Everything a result depends on arrives as a parameter or is given
-  when the object is created; there is no global mutable state. Data
-  that has no reason to change is immutable.
-- S4. Every resource (a connection, a file, a lock, a task) has one
-  owner that releases it on every path, an error included. Code that
-  receives a resource from outside does not release it.
+  when the object is created; nothing is read from state that any code
+  can change. Data that has no reason to change is immutable.
+- S4. A resource is anything that must be given back, such as a
+  connection, a file, a lock, a background task, a temporary directory.
+  The code that acquires it releases it on every path, an error
+  included. Code that receives a resource does not release it, unless
+  the contract hands that duty over (C1).
 
 ## T - boundary
 
-- T1. Parse a foreign format (a request, a table row, an API response)
-  once at the boundary into your own type that guarantees validity.
-  Inside, trust the types.
-- T2. Translate an external system's error the caller can react to into
-  your own error, at the place where you call that system.
-- T3. A call to an external system has a time limit. A call that ran
-  out of time is repeated only when the repeat is safe: the operation is
-  idempotent, or carries a key by which the system recognizes it.
+- T1. Foreign data is anything that reaches the code from outside its
+  own memory, such as a request, a table row, an API response, a
+  settings file, a command-line argument. Parse it once, where it
+  enters, into your own type that guarantees validity; a value that
+  needs no check stays as it is. Inside, trust the types and do not
+  check again.
+- T2. Where you call an external system, translate its error the caller
+  can react to, such as a refusal or an outage, into your own error.
+  Its other errors stay as they are (A2): an answer that shows your own
+  bug is not an outage. In the other direction, your own errors become
+  a reply to the client only in the code that takes the client's
+  request.
+- T3. A call that can wait without end, such as a call over the
+  network or to another process, has a time limit. A call that ran
+  out of time may still have been done, so it is repeated only when the
+  repeat is safe: the operation is idempotent by nature, or carries a
+  key by which the system recognizes the repeat.
 
 ## A - errors
 
 - A1. Handle only the error you expect and know what to do with. Pass
-  every other error up.
-- A2. Let a bug, and a failure nobody can react to, fall through to the
-  single top-level handler. Where there is no caller, as in a background
-  task, that code reports the error: an error not passed up is never
-  lost.
-- A3. An error with a fixed message carries its facts as data and builds
-  the message from them.
+  every other error up; never drop one.
+- A2. A bug, and a failure nobody can react to, are not turned into an
+  ordinary result: they fall through to the single top-level handler,
+  which reports them. Where there is no caller, as in a background task
+  or a queue consumer, that code is the top-level handler and reports
+  the error itself.
+- A3. An error class whose message follows one template takes its facts
+  as fields and builds the message from them, so a caller reads the
+  fields, not the text. An error with no facts needs no fields.
 
 ## N - needed now
 
-- N1. Write only what the task requires. Think ahead only about the
-  stored data format and the external API; stored data carries the
-  version of its format.
-- N2. Introduce an interface when there are already two implementations;
-  a test fake counts. While there is one, depend on the class.
+- N1. Write only what the task requires; what the always-rules demand
+  is part of the task. Think ahead only where a later change is
+  expensive because others already depend on it, such as data already
+  stored or an API others already call. Data that outlives the code
+  that wrote it carries the version of its format.
+- N2. Introduce an interface when there are two implementations now; a
+  test fake counts (C3). While there is one, depend on the class:
+  extracting the interface later is a mechanical change.
 
 ## C - contract
 
-- C1. Above a public method, write what the name and types do not show:
-  special cases, units, errors.
-- C2. Every implementation fulfills the whole contract. If it cannot,
-  change the contract or hold the object in a field instead of
-  inheriting. A use an implementation cannot serve is refused by its
-  type or when it is created, not only in the docs.
-- C3. A test calls the public API and checks the result. Your own fast
-  code is real in a test; an external system is replaced by a fake.
+- C1. In the documentation of a public method, write what a caller
+  must know and cannot read from the name and types, such as a special
+  case, a unit, an error, an order of calls, a duty to release a
+  resource. When the name and types say it all, write nothing. A
+  contract that code outside yours already relies on is not broken
+  silently: a breaking change is named as one.
+- C2. Every implementation fulfills the whole contract: it asks no more
+  of the caller, promises no less, and raises no error outside it. If
+  it cannot, change the contract or split the interface. A use an
+  implementation cannot serve is refused by its type or when it is
+  created, not only in the docs. A subclass is an implementation too:
+  inherit only from a class made for it, otherwise hold the object in a
+  field.
+- C3. A test calls the public API and checks the result, not private
+  fields or the order of inner calls. Your own fast code is real in a
+  test. An external system is replaced by a fake, or stays real where
+  it is fast and repeatable enough to run on every change. A fake and
+  the real adapter pass the same contract test.
 
 ## E - evident
 
-- E1. A name states the meaning in the domain, one word per concept,
-  taken from the standard of the domain where it has one. A quantity
-  carries its unit. A significant number or string gets a name.
-- E2. A new thing follows its closest sibling in naming, defaults,
-  placement and errors.
-- E3. A comment explains a reason the code cannot show.
+- E1. A name states the meaning in the domain, not the type or the
+  internals. One concept has one word, taken from the standard of the
+  domain where it has one. A quantity carries its unit. A number or
+  string that stands for a decision gets a name; one that explains
+  itself does not.
+- E2. One task is solved one way across the system: a new thing follows
+  its closest sibling, such as in naming, defaults, placement and
+  errors.
+- E3. A comment explains a reason the code cannot show. It does not
+  retell the code.
 
 ## Before you reply
 
-Go through the code you changed and name every rule the change breaks,
-with the exception that allows it.
+Go through the code you changed. Remove what the task did not need.
+Name every rule the change still breaks, with the exception that allows
+it, one line each. If there is nothing to name, write nothing.
