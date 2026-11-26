@@ -8,22 +8,22 @@
 |---|---|---|---|
 | [**D**](#d---deep) | Deep | The public API is simpler than the internals | [D1](#d1-the-public-api-is-simpler-than-the-internals) [D2](#d2-fewer-special-cases) [D3](#d3-a-narrow-interface-for-each-caller) [D4](#d4-parameters-go-by-importance) |
 | [**I**](#i---inward) | Inward | Dependencies point inward, toward business logic | [I1](#i1-business-logic-does-not-depend-on-infrastructure) [I2](#i2-no-cycles-between-packages) |
-| [**S**](#s---single-owner) | Single owner | Knowledge, an invariant and state each have one owner | [S1](#s1-every-piece-of-knowledge-has-one-owner) [S2](#s2-only-the-owner-changes-an-invariant) [S3](#s3-less-mutable-state) |
-| [**T**](#t---translate-at-the-boundary) | Translate at the boundary | Foreign data and errors are translated into our own once, at the system boundary | [T1](#t1-foreign-data-is-parsed-into-value-objects-at-the-boundary) [T2](#t2-foreign-errors-are-translated-into-ours-in-the-adapter) |
+| [**S**](#s---single-owner) | Single owner | Knowledge, an invariant, state and a resource each have one owner | [S1](#s1-every-piece-of-knowledge-has-one-owner) [S2](#s2-only-the-owner-changes-an-invariant) [S3](#s3-less-mutable-state) [S4](#s4-every-resource-has-one-owner-that-releases-it) |
+| [**T**](#t---translate-at-the-boundary) | Translate at the boundary | Foreign data and errors are translated into our own once, at the system boundary, and a call across it is bounded in time | [T1](#t1-foreign-data-is-parsed-into-value-objects-at-the-boundary) [T2](#t2-foreign-errors-are-translated-into-ours-in-the-adapter) [T3](#t3-a-call-to-an-external-system-has-a-time-limit-and-a-repeat-is-safe) |
 | [**A**](#a---always-handle-errors) | Always handle errors | An error is handled or passed up, but never lost | [A1](#a1-an-error-is-handled-or-passed-up) [A2](#a2-a-bug-is-not-caught) [A3](#a3-an-error-carries-its-facts-as-data) |
 | [**N**](#n---needed-now) | Needed now | Only what is needed now | [N1](#n1-only-what-is-needed-now) [N2](#n2-an-interface-only-where-a-second-implementation-is-real) |
 | [**C**](#c---contract) | Contract | The contract is written down, fulfilled and checked by a test | [C1](#c1-the-contract-is-written-in-the-public-api) [C2](#c2-every-implementation-fulfills-the-whole-contract) [C3](#c3-a-test-checks-the-contract-through-the-public-api) |
 | [**E**](#e---evident) | Evident | The code reads without surprises | [E1](#e1-a-name-says-what-it-is-and-why) [E2](#e2-the-same-thing-is-done-the-same-way) [E3](#e3-a-comment-explains-only-why) |
 
-Two rules of style stand apart from the principles: [L - Layout](#l---layout), [L1](#l1-every-list-of-the-parameters-keeps-their-order) [L2](#l2-a-body-is-split-into-blocks-of-one-step-each).
-
-Code is complex when a change has to be made in many places, when a lot must be kept in mind to make it, or when it is unclear what else it will break. Every rule lowers one of these three. If a rule makes the code more complex in a particular place, not simpler, it does not apply there.
+Code is complex when a change has to be made in many places, when a lot must be kept in mind to make it, or when it is unclear what else it will break. Every rule lowers one of these three. If following a rule in a particular place adds more than it removes, it does not apply there, and the one who skips it names what it would add. When two rules pull in different directions, the earlier group wins: T and A, then C, S, I, D, N, E.
 
 > **Example:** a reference-data module that only reads and writes table rows gains nothing from an adapter and a separate layer (I1).
 
 The rules are written for applications with business logic and input/output: services, backends, command-line tools. In a library, a script or a user interface the same ideas hold, but handlers, adapters and use cases may be absent.
 
 The document includes only rules that are independently written down in the guidelines of several ecosystems and do not contradict published research. The grounds for each rule are collected in the section [What the rules rest on](#what-the-rules-rest-on).
+
+A tool can hold a part of the rules: I2 a checker of the dependencies between packages, a part of T1 and S3 a strict type checker. The rest is held by review.
 
 ---
 
@@ -45,7 +45,7 @@ The document includes only rules that are independently written down in the guid
 | **Adapter** | A class through which our code works with an external system. Only adapters know how that system works. An adapter translates our objects into its format, and its responses and errors into ours. Makes no business decisions | `PostgresOrders`, `RedisCarts`, `HttpAcquirer` |
 | **Handler** | Code through which the outside world reaches us: an HTTP endpoint, a CLI command, a queue consumer. Parses the input, calls business logic, returns the response | `POST /orders/{id}/pay` |
 | **System boundary** | Handlers and adapters together: every place where our code meets the outside world | |
-| **Dependency injection** | A class receives its adapters through the constructor instead of creating them | `OrderPayment(orders, acquirer)` |
+| **Dependency injection** | A class receives its adapters when it is created, instead of creating them | `OrderPayment(orders, acquirer)` |
 | **Entry point** (`main`) | The place where the program starts: the only one where configuration is read and adapters are created and passed to business logic | `main.py` |
 | **Domain type** | A type owned by business logic: an entity, a value object, our exception. Does not depend on infrastructure | `Order`, `Receipt`, `PaymentDeclined` |
 | **Value object** | An immutable data type that validates itself on creation | `PostalCode`, `Money` |
@@ -64,6 +64,7 @@ The principles do not depend on the language. The examples are written in Python
 | `Order \| None` | the value may be absent |
 | `self._status` | a private field |
 | `raise SomeError(...)` | raise an exception; in a language without exceptions - return an error |
+| `try: ... finally: ...` | the `finally` part runs on every path, an error included; in Go it is `defer`, in Rust and C++ a destructor |
 | `# ...` above a method | the method's documentation |
 | `...` | code omitted |
 
@@ -76,13 +77,14 @@ Instead of specific libraries and frameworks, the examples use placeholder types
 | Placeholder type | What it does |
 |---|---|
 | `HttpRequest`, `HttpResponse` | an incoming request and response. `request.path_param(name)` is a path parameter, `request.json_string(name)` is a string field of the body or `None`. `HttpResponse(status, body)` |
-| `HttpClient` | outgoing HTTP requests. `post(path, body, headers)` returns an `HttpResult` with fields `status` and `body` (parsed JSON or `None`). A network failure or timeout -> `NetworkError` |
+| `HttpClient` | outgoing HTTP requests; `HttpClient(base_url, timeout_seconds)` waits for an answer at most `timeout_seconds`. `post(path, body, headers)` returns an `HttpResult` with fields `status` and `body` (parsed JSON or `None`). A network failure or timeout -> `NetworkError` |
 | `Database` | a Postgres client. `fetch_one(sql, params)` returns a row as a "column -> value" dictionary or `None`, `execute(sql, params)` runs a statement |
 | `RedisClient` | a Redis client. `hgetall(key)` reads a whole hash, `hset(key, field, value)` writes one field |
 | `Router` | any HTTP server or framework |
 | `Mock`, `expect_error` | a mock from any mocking library; a check that a function raises the expected exception |
 | `copy_of(x)` | an independent copy of an object |
 | `env(name)`, `today()` | an environment variable; the current date |
+| `open_file(path)` | opens a file for writing: `write(text)`, `close()` |
 
 ---
 
@@ -258,7 +260,7 @@ The adapter's public API is expressed in business terms: what to do and with whi
 - `events.publish(order_paid)` instead of writing bytes to a queue;
 - a `now()` function passed as a parameter instead of reading the system clock inside a rule.
 
-The adapter is passed through the constructor (dependency injection) and created at the entry point.
+The adapter is given to business logic when that is created (dependency injection), and is itself created at the entry point.
 
 ```python
 # Bad: the "no more than 20 items" rule is mixed with Redis keys and commands
@@ -394,7 +396,7 @@ orders.save(order)
 
 ### S3. Less mutable state
 
-The less state a program has that can be changed, the fewer situations it can end up in. There is no global mutable state: everything the result depends on comes in as a parameter or through the constructor. Data that has no reason to change is immutable.
+The less state a program has that can be changed, the fewer situations it can end up in. There is no global mutable state: everything the result depends on comes in as a parameter or is given when the object is created. The clock, the random number generator and the environment variables are such inputs too. Data that has no reason to change is immutable.
 
 ```python
 # Bad: any code changes the discount at any moment, and the call to price does not show it
@@ -409,6 +411,32 @@ def price(order: Order) -> Money:
 def price(order: Order, discount_percent: int) -> Money:
     return order.total().minus_percent(discount_percent)
 ```
+
+### S4. Every resource has one owner that releases it
+
+A resource (a connection, a file, a lock, a background task) is released by the code that acquired it, on every path, an error included. Code that receives a resource from outside uses it and does not release it. When a resource is handed over together with the duty to release it, the contract says so (C1).
+
+```python
+# Bad: an error in the middle of the export leaves the file open
+def export(orders: list[Order], path: str) -> None:
+    file = open_file(path)
+    for order in orders:
+        file.write(order_to_csv(order))
+    file.close()
+```
+
+```python
+# Good: the file is closed on every path, the error included
+def export(orders: list[Order], path: str) -> None:
+    file = open_file(path)
+    try:
+        for order in orders:
+            file.write(order_to_csv(order))
+    finally:
+        file.close()
+```
+
+> **Example:** the entry point opens the connection to the database and closes it on shutdown; the adapters that use it never close it.
 
 ---
 
@@ -488,13 +516,39 @@ class Fulfillment:
             order.postpone_shipping()
 ```
 
+### T3. A call to an external system has a time limit, and a repeat is safe
+
+An external system may not answer at all, and waiting without a limit holds the request, the connection and the thread. Every call to it has a time limit, set on the client or on the call.
+
+> **Example:** `HttpClient(base_url=env("ACQUIRER_URL"), timeout_seconds=10)` at the entry point: an acquirer that hangs fails the payment in 10 seconds instead of holding the request until the customer gives up.
+
+A call that ran out of time may still have been done. So it is repeated only when a repeat is safe: the operation is idempotent by nature (a read, setting a value) or carries a key by which the external system recognizes the repeat. Other calls are not repeated automatically.
+
+```python
+# Bad: the answer was lost on the way, the bank charged the card, and the repeat charges it again
+def pay(self, order: Order, card_token: str) -> Receipt:
+    try:
+        return self._acquirer.charge(order.total(), card_token)
+    except PaymentUnavailable:
+        return self._acquirer.charge(order.total(), card_token)
+```
+
+```python
+# Good: the repeat carries the key by which the bank recognizes it and does not charge again
+def pay(self, order: Order, card_token: str) -> Receipt:
+    try:
+        return self._acquirer.charge(order.total(), card_token, idempotency_key=order.id())
+    except PaymentUnavailable:
+        return self._acquirer.charge(order.total(), card_token, idempotency_key=order.id())
+```
+
 ---
 
 ## A - Always handle errors
 
 ### A1. An error is handled or passed up
 
-An error must not be lost. Code either does something meaningful with it or hands it to the caller. There are no empty handlers. Catch only the error you expect and know what to do with: catching "everything" also hides the errors the author did not think of.
+An error must not be lost. Code either does something meaningful with it or hands it to the caller. There are no empty handlers. Handle only the error you expect and know what to do with: handling "everything" also hides the errors the author did not think of.
 
 ```python
 # Bad: the error is swallowed, the receipt is not sent, and there is no trace anywhere
@@ -530,6 +584,8 @@ def total(order: Order) -> Money:
 def total(order: Order) -> Money:
     return sum_lines(order.lines())
 ```
+
+Where there is no caller to pass an error to, as in a background task or a consumer of a queue, that code is the top-level handler: it logs the error and goes on. An error that is not passed up is reported, never lost.
 
 One call can meet all three kinds of errors: an expected one (A1), one translated by the adapter (T2) and one that is not caught (A2).
 
@@ -594,6 +650,8 @@ Generalize the shape of the public API, not the set of features.
 Think ahead only about what is expensive to change later: the format of stored data and our HTTP API for external consumers.
 
 > **Example:** an amount is stored together with its currency from the start: adding a currency to millions of rows already written is expensive, while renaming a method is cheap.
+
+Stored data carries the version of its format: then new code reads what old code wrote.
 
 ### N2. An interface only where a second implementation is real
 
@@ -672,6 +730,10 @@ class CashOnDelivery(PaymentMethod):
         self._tasks.return_cash(receipt)
         return RefundResult.OPERATOR_TASK_CREATED
 ```
+
+A use that an implementation cannot serve is refused by its type or when the object is created, not only in the documentation.
+
+> **Example:** a lock shared by several processes takes a storage they share; given the memory of one process, it fails when it is created, not with two holders in production.
 
 A subclass is an implementation too. Inherit from a class only when the subclass fully fulfills the parent's contract and the parent is designed for inheritance.
 
@@ -841,72 +903,6 @@ RESERVATION_TTL_SECONDS = 30 * 60
 # Good
 # The bank holds the card authorization for 30 minutes: keeping the item longer is pointless.
 RESERVATION_TTL_SECONDS = 30 * 60
-```
-
----
-
-## L - Layout
-
-Style, not design: these two rules change neither the public API nor the boundaries, and a formatter or a linter may hold them.
-
-### L1. Every list of the parameters keeps their order
-
-The checks, the assignments, the documentation and the calls list the parameters in the order of the signature. The reader then matches them at a glance.
-
-```python
-# Bad: the signature, the checks, the fields and the call each have an order of their own
-class Reservation:
-    def __init__(self, sku: str, quantity: int, hold_minutes: int) -> None:
-        check_positive(hold_minutes)
-        check_sku(sku)
-        self.quantity = quantity
-        self.hold_minutes = hold_minutes
-        self.sku = sku
-
-Reservation(hold_minutes=30, quantity=2, sku="sku-1")
-```
-
-```python
-# Good: one order everywhere
-class Reservation:
-    def __init__(self, sku: str, quantity: int, hold_minutes: int) -> None:
-        check_sku(sku)
-        check_positive(hold_minutes)
-        self.sku = sku
-        self.quantity = quantity
-        self.hold_minutes = hold_minutes
-
-Reservation(sku="sku-1", quantity=2, hold_minutes=30)
-```
-
-### L2. A body is split into blocks of one step each
-
-A blank line separates the steps of a body. A constructor has three blocks: the checks of the arguments, what the arguments give, what it makes itself. A chain of early exits is one block.
-
-```python
-# Bad: one run of lines, the steps are not seen
-class Cart:
-    def __init__(self, customer_id: str, limit: int) -> None:
-        check_customer(customer_id)
-        check_positive(limit)
-        self._customer_id = customer_id
-        self._limit = limit
-        self._items = []
-        self._created_at = today()
-```
-
-```python
-# Good: the checks, what the arguments give, what the cart makes itself
-class Cart:
-    def __init__(self, customer_id: str, limit: int) -> None:
-        check_customer(customer_id)
-        check_positive(limit)
-
-        self._customer_id = customer_id
-        self._limit = limit
-
-        self._items = []
-        self._created_at = today()
 ```
 
 ---
@@ -1258,8 +1254,10 @@ There are no strictly proven rules in code design. Almost all studies show a cor
 | S1 | C++ Core Guidelines ES.3; Microsoft .NET Architecture Guides; OWASP ASVS 1.1.6; Linux kernel coding style. Caveat about similar code: Go Proverbs, Google Testing Blog | Copies changed inconsistently are harmful (Juergens et al. 2009); the other copies add no bugs (Rahman et al. 2010; Kapser & Godfrey 2008) |
 | S2 | C++ Core Guidelines C.2, C.40; Effective Java 16; Rust API Guidelines C-VALIDATE; .NET Design Guidelines | There are few direct studies |
 | S3 | C++ Core Guidelines I.2, Con.1; Effective Java 17; Google Python Style; NASA/JPL Power of Ten, rule 6; Twelve-Factor App | 97% of concurrency bugs, not counting deadlocks, are a violation of atomicity or of the order of access to shared state (Lu et al. 2008) |
+| S4 | C++ Core Guidelines R.1, E.6; Effective Java 9; The Rust Book, ch. 15 (Drop); Effective Go (Defer); PEP 343 | There are few direct studies |
 | T1 | OWASP Input Validation Cheat Sheet; OWASP ASVS 5.1; SEI CERT MET00-J; The Rust Book, ch. 9; Effective Java 49; C++ Core Guidelines I.4 | Vulnerabilities from unvalidated input rank 1, 3, 5 and 7 in the CWE Top 25 for 2024 |
 | T2 | Effective Java 73; The Rust Book, ch. 9; .NET Design Guidelines; Google Go Style; Google AIP-193; C++ Core Guidelines I.10 | There are no direct studies |
+| T3 | AWS Builders' Library (timeouts and retries; safe retries with idempotent APIs); Google SRE Book, ch. 22; Azure Architecture Center (Retry pattern); gRPC deadlines; Google AIP-155 | There are no direct studies |
 | A1 | Effective Java 77; Go Code Review Comments (Handle Errors); PEP 8 and PEP 20; .NET CA1031; SEI CERT ERR00-J | 92% of catastrophic failures in five distributed systems are incorrect handling of an explicitly reported error; in a quarter of the cases it was simply ignored (Yuan et al. 2014) |
 | A2 | Effective Java 70; The Rust Book, ch. 9; C++ Core Guidelines E.17; Go Code Review Comments (Don't Panic); .NET Design Guidelines | Catching an overly general exception is linked to bugs in some projects (de Padua & Shang 2018) |
 | A3 | Effective Java 75; Rust API Guidelines C-GOOD-ERR; .NET Design Guidelines (Designing Custom Exceptions) | There are no direct studies |
@@ -1271,8 +1269,6 @@ There are no strictly proven rules in code design. Almost all studies show a cor
 | E1 | C++ Core Guidelines ES.45, NL.19; .NET Design Guidelines; SEI CERT DCL06-C; Linux kernel coding style; Swift API Design Guidelines (Use Terminology Well); Google AIP-141 and Prometheus naming (the unit in the name) | With words instead of abbreviations bugs are found 14-19% faster (Hofmeister et al. 2017; Schankin et al. 2018); names that do not match the code are seen by developers as poor practice (Arnaoudova et al. 2016), and flawed names go with more static analysis warnings (Butler et al. 2010) |
 | E2 | PEP 8; PEP 20; Google Style Guides; C++ Core Guidelines NL.4; Software Engineering at Google, ch. 8 | Code that is unusual for its own project contains bugs more often (Ray et al. 2016) |
 | E3 | C++ Core Guidelines NL.1, NL.2; Google Style Guides; Google Engineering Practices; Linux kernel coding style | There are few direct studies |
-| L1 | .NET Design Guidelines (consistent order and names of parameters). This is one ecosystem | Swapped arguments are a real defect (Rice et al. 2017) |
-| L2 | PEP 8 (blank lines in functions mark logical sections); Google Java Style 4.6.1 | Blank lines are among the strongest features of readability in a model trained on developer judgments (Buse & Weimer 2010) |
 
 ### What is not here and why
 
@@ -1285,9 +1281,10 @@ There are no strictly proven rules in code design. Almost all studies show a cor
 | Test before code (TDD) | the order "test before or after" does not affect the result (Fucci et al. 2017) |
 | A limit on function length | the guidelines disagree, the studies contradict each other |
 | Packages by feature, not by layer | not found in the guidelines, no comparative studies |
+| Layout of code: one order of the parameters in every list, blank lines between the steps of a body | style, not design: it changes neither the public API nor the boundaries and differs from language to language; it belongs in the style guide of a language, and a formatter holds it |
 
 ### Sources
 
-Guidelines: [C++ Core Guidelines](https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines), [Effective Java](https://www.informit.com/store/effective-java-9780134686097), [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments), [Go Proverbs](https://go-proverbs.github.io), [Google Go Style](https://google.github.io/styleguide/go/decisions), [Google C++ Style](https://google.github.io/styleguide/cppguide.html), [Google Python Style](https://google.github.io/styleguide/pyguide.html), [Google Engineering Practices](https://google.github.io/eng-practices/review/), [Software Engineering at Google](https://abseil.io/resources/swe-book), [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/checklist.html), [The Rust Book, ch. 9](https://doc.rust-lang.org/book/ch09-03-to-panic-or-not-to-panic.html), [.NET Design Guidelines](https://learn.microsoft.com/dotnet/standard/design-guidelines/), [.NET Architecture Guides](https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/architectural-principles), [Azure Architecture Center](https://learn.microsoft.com/azure/architecture/guide/design-principles/design-for-evolution), [PEP 8](https://peps.python.org/pep-0008), [PEP 20](https://peps.python.org/pep-0020), [.NET CA1031](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1031), [SEI CERT ERR00-J](https://cmu-sei.github.io/secure-coding-standards/sei-cert-oracle-coding-standard-for-java/rules/exceptional-behavior-err/err00-j), [OWASP Input Validation Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html), [CWE Top 25](https://cwe.mitre.org/top25/archive/2024/2024_top25_list), [Linux kernel coding style](https://kernel.org/doc/html/latest/process/coding-style.html), [Twelve-Factor App](https://12factor.net), [Swift API Design Guidelines](https://www.swift.org/documentation/api-design-guidelines/), [Go context package](https://pkg.go.dev/context), [.NET Parameter Design](https://learn.microsoft.com/dotnet/standard/design-guidelines/parameter-design), [.NET Designing Custom Exceptions](https://learn.microsoft.com/previous-versions/dotnet/netframework-3.5/ms229064(v=vs.90)), [Rust API Guidelines C-GOOD-ERR](https://rust-lang.github.io/api-guidelines/interoperability.html), [Google AIP-141](https://google.aip.dev/141), [Prometheus naming](https://prometheus.io/docs/practices/naming/), [Google Java Style](https://google.github.io/styleguide/javaguide.html).
+Guidelines: [C++ Core Guidelines](https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines), [Effective Java](https://www.informit.com/store/effective-java-9780134686097), [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments), [Go Proverbs](https://go-proverbs.github.io), [Google Go Style](https://google.github.io/styleguide/go/decisions), [Google C++ Style](https://google.github.io/styleguide/cppguide.html), [Google Python Style](https://google.github.io/styleguide/pyguide.html), [Google Engineering Practices](https://google.github.io/eng-practices/review/), [Software Engineering at Google](https://abseil.io/resources/swe-book), [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/checklist.html), [The Rust Book, ch. 9](https://doc.rust-lang.org/book/ch09-03-to-panic-or-not-to-panic.html), [.NET Design Guidelines](https://learn.microsoft.com/dotnet/standard/design-guidelines/), [.NET Architecture Guides](https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/architectural-principles), [Azure Architecture Center](https://learn.microsoft.com/azure/architecture/guide/design-principles/design-for-evolution), [PEP 8](https://peps.python.org/pep-0008), [PEP 20](https://peps.python.org/pep-0020), [.NET CA1031](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1031), [SEI CERT ERR00-J](https://cmu-sei.github.io/secure-coding-standards/sei-cert-oracle-coding-standard-for-java/rules/exceptional-behavior-err/err00-j), [OWASP Input Validation Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html), [CWE Top 25](https://cwe.mitre.org/top25/archive/2024/2024_top25_list), [Linux kernel coding style](https://kernel.org/doc/html/latest/process/coding-style.html), [Twelve-Factor App](https://12factor.net), [Swift API Design Guidelines](https://www.swift.org/documentation/api-design-guidelines/), [Go context package](https://pkg.go.dev/context), [.NET Parameter Design](https://learn.microsoft.com/dotnet/standard/design-guidelines/parameter-design), [.NET Designing Custom Exceptions](https://learn.microsoft.com/previous-versions/dotnet/netframework-3.5/ms229064(v=vs.90)), [Rust API Guidelines C-GOOD-ERR](https://rust-lang.github.io/api-guidelines/interoperability.html), [Google AIP-141](https://google.aip.dev/141), [Prometheus naming](https://prometheus.io/docs/practices/naming/), [Effective Go](https://go.dev/doc/effective_go#defer), [The Rust Book, ch. 15](https://doc.rust-lang.org/book/ch15-03-drop.html), [PEP 343](https://peps.python.org/pep-0343), [AWS Builders' Library: timeouts and retries](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/), [AWS Builders' Library: safe retries](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/), [Google SRE Book, ch. 22](https://sre.google/sre-book/addressing-cascading-failures/), [Azure Retry pattern](https://learn.microsoft.com/azure/architecture/patterns/retry), [gRPC deadlines](https://grpc.io/docs/guides/deadlines/), [Google AIP-155](https://google.aip.dev/155).
 
-Research: [Mo et al. 2019](https://www.cs.drexel.edu/~yc349/papers/2019/tse2019.pdf), [Yuan et al. 2014](https://gwern.net/doc/cs/algorithm/2014-yuan.pdf), [Zimmermann & Nagappan 2007](https://thomas-zimmermann.com/publications/files/zimmermann-issre-2007.pdf), [Juergens et al. 2009](https://ar5iv.labs.arxiv.org/html/1701.05472), [Rahman et al. 2010](https://www.microsoft.com/en-us/research/publication/clones-what-is-that-smell/), [Kapser & Godfrey 2008](https://cormack.uwaterloo.ca/~migod/papers/2008/emse08-ClonePatterns.pdf), [Lu et al. 2008](https://www.cs.columbia.edu/~junfeng/10fa-e6998/papers/concurrency-bugs.pdf), [Xu et al. 2015](https://cseweb.ucsd.edu/~tixu/papers/fse15.pdf), [Tan et al. 2007](https://www.cs.purdue.edu/homes/lintan/publications/icomment_sosp07.pdf), [Spadini et al. 2019](https://d-nb.info/1174174781/34), [Hofmeister et al. 2017](https://www.se.cs.uni-saarland.de/publications/docs/HoSeHo17.pdf), [Schankin et al. 2018](https://brains-on-code.github.io/descriptive-compound-identifier-names.pdf), [Ray et al. 2016](https://arxiv.org/abs/1506.01159), [Prechelt et al. 2001](https://ps.ipd.kit.edu/180_778.php), [Prechelt et al. 2003](https://ps.ipd.kit.edu/180_837.php), [Hall et al. 2014](https://uhra.herts.ac.uk/handle/2299/14912), [Fucci et al. 2017](https://arxiv.org/abs/1611.05994), [de Padua & Shang 2018](https://ece.uwaterloo.ca/~wshang/pubs/MSR2018_GUI.pdf), [Rice et al. 2017](https://research.google/pubs/detecting-argument-selection-defects/), [Arnaoudova et al. 2016](https://doi.org/10.1007/s10664-014-9350-8), [Butler et al. 2010](https://core.ac.uk/download/82911858.pdf), [Buse & Weimer 2010](https://web.eecs.umich.edu/~weimerw/p/weimer-tse2010-readability-preprint.pdf).
+Research: [Mo et al. 2019](https://www.cs.drexel.edu/~yc349/papers/2019/tse2019.pdf), [Yuan et al. 2014](https://gwern.net/doc/cs/algorithm/2014-yuan.pdf), [Zimmermann & Nagappan 2007](https://thomas-zimmermann.com/publications/files/zimmermann-issre-2007.pdf), [Juergens et al. 2009](https://ar5iv.labs.arxiv.org/html/1701.05472), [Rahman et al. 2010](https://www.microsoft.com/en-us/research/publication/clones-what-is-that-smell/), [Kapser & Godfrey 2008](https://cormack.uwaterloo.ca/~migod/papers/2008/emse08-ClonePatterns.pdf), [Lu et al. 2008](https://www.cs.columbia.edu/~junfeng/10fa-e6998/papers/concurrency-bugs.pdf), [Xu et al. 2015](https://cseweb.ucsd.edu/~tixu/papers/fse15.pdf), [Tan et al. 2007](https://www.cs.purdue.edu/homes/lintan/publications/icomment_sosp07.pdf), [Spadini et al. 2019](https://d-nb.info/1174174781/34), [Hofmeister et al. 2017](https://www.se.cs.uni-saarland.de/publications/docs/HoSeHo17.pdf), [Schankin et al. 2018](https://brains-on-code.github.io/descriptive-compound-identifier-names.pdf), [Ray et al. 2016](https://arxiv.org/abs/1506.01159), [Prechelt et al. 2001](https://ps.ipd.kit.edu/180_778.php), [Prechelt et al. 2003](https://ps.ipd.kit.edu/180_837.php), [Hall et al. 2014](https://uhra.herts.ac.uk/handle/2299/14912), [Fucci et al. 2017](https://arxiv.org/abs/1611.05994), [de Padua & Shang 2018](https://ece.uwaterloo.ca/~wshang/pubs/MSR2018_GUI.pdf), [Rice et al. 2017](https://research.google/pubs/detecting-argument-selection-defects/), [Arnaoudova et al. 2016](https://doi.org/10.1007/s10664-014-9350-8), [Butler et al. 2010](https://core.ac.uk/download/82911858.pdf).

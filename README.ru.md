@@ -8,22 +8,22 @@
 |---|---|---|---|
 | [**D**](#d---deep) | Deep | Публичный API проще внутреннего устройства | [D1](#d1-публичный-api-проще-внутреннего-устройства) [D2](#d2-меньше-особых-случаев) [D3](#d3-каждому-вызывающему---узкий-интерфейс) [D4](#d4-параметры-идут-по-важности) |
 | [**I**](#i---inward) | Inward | Зависимости направлены внутрь, к бизнес-логике | [I1](#i1-бизнес-логика-не-зависит-от-инфраструктуры) [I2](#i2-пакеты-без-циклов) |
-| [**S**](#s---single-owner) | Single owner | У знания, инварианта и состояния один владелец | [S1](#s1-у-каждого-знания-один-владелец) [S2](#s2-инвариант-меняет-только-владелец) [S3](#s3-меньше-изменяемого-состояния) |
-| [**T**](#t---translate-at-the-boundary) | Translate at the boundary | Чужие данные и ошибки переводятся в свои один раз, на границе системы | [T1](#t1-чужие-данные-разбираются-в-объекты-значения-на-границе) [T2](#t2-чужие-ошибки-переводятся-в-свои-в-адаптере) |
+| [**S**](#s---single-owner) | Single owner | У знания, инварианта, состояния и ресурса один владелец | [S1](#s1-у-каждого-знания-один-владелец) [S2](#s2-инвариант-меняет-только-владелец) [S3](#s3-меньше-изменяемого-состояния) [S4](#s4-у-ресурса-один-владелец-и-он-его-освобождает) |
+| [**T**](#t---translate-at-the-boundary) | Translate at the boundary | Чужие данные и ошибки переводятся в свои один раз, на границе системы, а у вызова через неё есть предел времени | [T1](#t1-чужие-данные-разбираются-в-объекты-значения-на-границе) [T2](#t2-чужие-ошибки-переводятся-в-свои-в-адаптере) [T3](#t3-у-вызова-внешней-системы-есть-предел-времени-а-повтор-безопасен) |
 | [**A**](#a---always-handle-errors) | Always handle errors | Ошибку обрабатывают или передают выше, но не теряют | [A1](#a1-ошибку-обрабатывают-или-передают-выше) [A2](#a2-баг-не-ловят) [A3](#a3-ошибка-несёт-факты-данными) |
 | [**N**](#n---needed-now) | Needed now | Только то, что нужно сейчас | [N1](#n1-только-то-что-нужно-сейчас) [N2](#n2-интерфейс---только-там-где-вторая-реализация-реальна) |
 | [**C**](#c---contract) | Contract | Контракт записан, выполняется и проверен тестом | [C1](#c1-контракт-записан-в-публичном-api) [C2](#c2-каждая-реализация-выполняет-весь-контракт) [C3](#c3-тест-проверяет-контракт-через-публичный-api) |
 | [**E**](#e---evident) | Evident | Код читается без сюрпризов | [E1](#e1-имя-говорит-что-это-и-зачем) [E2](#e2-одно-и-то-же-делается-одинаково) [E3](#e3-комментарий-объясняет-только-почему) |
 
-Два правила стиля стоят отдельно от принципов: [L - Layout](#l---layout), [L1](#l1-перечень-параметров-сохраняет-их-порядок) [L2](#l2-тело-делится-на-блоки-по-одному-шагу).
-
-Код сложен, когда правку приходится вносить во многих местах, когда для неё нужно многое держать в голове или когда непонятно, что ещё она сломает. Каждое правило уменьшает что-то из этих трёх. Если правило в конкретном месте делает код сложнее, а не проще, оно не применяется.
+Код сложен, когда правку приходится вносить во многих местах, когда для неё нужно многое держать в голове или когда непонятно, что ещё она сломает. Каждое правило уменьшает что-то из этих трёх. Если правило в конкретном месте добавляет больше, чем убирает, оно не применяется, а тот, кто его пропускает, называет, что оно добавило бы. Когда два правила тянут в разные стороны, побеждает группа, что стоит раньше: T и A, затем C, S, I, D, N, E.
 
 > **Пример:** справочнику, который только читает и пишет строки таблицы, адаптер и отдельный слой ничего не дают (I1).
 
 Правила написаны для приложений с бизнес-логикой и вводом-выводом: сервисов, бэкендов, консольных утилит. В библиотеке, скрипте или пользовательском интерфейсе идеи те же, но обработчиков, адаптеров и сценариев там может не быть.
 
 В документ входят только правила, которые независимо записаны в руководствах нескольких экосистем и не противоречат опубликованным исследованиям. Основания каждого правила собраны в разделе [На чём стоят правила](#на-чём-стоят-правила).
+
+Часть правил может держать инструмент: I2 - проверка зависимостей между пакетами, часть T1 и S3 - строгая проверка типов. Остальное держит ревью.
 
 ---
 
@@ -45,7 +45,7 @@
 | **Адаптер** (adapter) | Класс, через который наш код работает с внешней системой. Только адаптеры знают, как она устроена. Адаптер переводит наши объекты в её формат, а её ответы и ошибки - в наши. Бизнес-решений не принимает | `PostgresOrders`, `RedisCarts`, `HttpAcquirer` |
 | **Обработчик** (handler) | Код, через который внешний мир обращается к нам: HTTP-эндпоинт, команда CLI, консьюмер очереди. Разбирает ввод, вызывает бизнес-логику, отдаёт ответ | `POST /orders/{id}/pay` |
 | **Граница системы** | Обработчики и адаптеры вместе: всё, где наш код встречается с внешним миром | |
-| **Внедрение зависимостей** (dependency injection) | Класс получает адаптеры через конструктор, а не создаёт их сам | `OrderPayment(orders, acquirer)` |
+| **Внедрение зависимостей** (dependency injection) | Класс получает адаптеры при создании, а не создаёт их сам | `OrderPayment(orders, acquirer)` |
 | **Точка входа** (entry point, `main`) | Место запуска: единственное, где читается конфигурация, создаются адаптеры и передаются в бизнес-логику | `main.py` |
 | **Доменный тип** | Тип, которым владеет бизнес-логика: сущность, объект-значение, наше исключение. Не зависит от инфраструктуры | `Order`, `Receipt`, `PaymentDeclined` |
 | **Объект-значение** (value object) | Неизменяемый тип данных, который проверяет себя при создании | `PostalCode`, `Money` |
@@ -64,6 +64,7 @@
 | `Order \| None` | значения может не быть |
 | `self._status` | приватное поле |
 | `raise SomeError(...)` | бросить исключение; в языке без исключений - вернуть ошибку |
+| `try: ... finally: ...` | часть `finally` выполняется на любом пути, в том числе при ошибке; в Go это `defer`, в Rust и C++ - деструктор |
 | `# ...` над методом | документация метода |
 | `...` | код опущен |
 
@@ -76,13 +77,14 @@
 | Условный тип | Что умеет |
 |---|---|
 | `HttpRequest`, `HttpResponse` | входящий запрос и ответ. `request.path_param(name)` - параметр пути, `request.json_string(name)` - строковое поле тела или `None`. `HttpResponse(status, body)` |
-| `HttpClient` | исходящие HTTP-запросы. `post(path, body, headers)` возвращает `HttpResult` с полями `status` и `body` (разобранный JSON или `None`). Сбой сети или таймаут -> `NetworkError` |
+| `HttpClient` | исходящие HTTP-запросы; `HttpClient(base_url, timeout_seconds)` ждёт ответа не дольше `timeout_seconds`. `post(path, body, headers)` возвращает `HttpResult` с полями `status` и `body` (разобранный JSON или `None`). Сбой сети или таймаут -> `NetworkError` |
 | `Database` | клиент Postgres. `fetch_one(sql, params)` возвращает строку как словарь "колонка -> значение" или `None`, `execute(sql, params)` выполняет запрос |
 | `RedisClient` | клиент Redis. `hgetall(key)` читает хеш целиком, `hset(key, field, value)` пишет одно поле |
 | `Router` | любой HTTP-сервер или фреймворк |
 | `Mock`, `expect_error` | мок из любой библиотеки моков; проверка, что функция бросает нужное исключение |
 | `copy_of(x)` | независимая копия объекта |
 | `env(name)`, `today()` | переменная окружения; текущая дата |
+| `open_file(path)` | открывает файл на запись: `write(text)`, `close()` |
 
 ---
 
@@ -258,7 +260,7 @@ reserve("sku-1", 2, hold_minutes=60)
 - `events.publish(order_paid)` вместо записи байтов в очередь;
 - функция `now()` в параметре вместо чтения системных часов внутри правила.
 
-Адаптер передают через конструктор (внедрение зависимостей) и создают в точке входа.
+Адаптер передают бизнес-логике при её создании (внедрение зависимостей), а сам его создают в точке входа.
 
 ```python
 # Плохо: правило "не больше 20 позиций" перемешано с ключами и командами Redis
@@ -394,7 +396,7 @@ orders.save(order)
 
 ### S3. Меньше изменяемого состояния
 
-Чем меньше в программе состояния, которое можно изменить, тем меньше положений, в которых она может оказаться. Глобального изменяемого состояния нет: всё, от чего зависит результат, приходит параметром или через конструктор. Данные, которым незачем меняться, неизменяемы.
+Чем меньше в программе состояния, которое можно изменить, тем меньше положений, в которых она может оказаться. Глобального изменяемого состояния нет: всё, от чего зависит результат, приходит параметром или передаётся при создании объекта. Часы, генератор случайных чисел и переменные окружения - тоже такие входы. Данные, которым незачем меняться, неизменяемы.
 
 ```python
 # Плохо: скидку меняет любой код в любой момент, по вызову price этого не видно
@@ -409,6 +411,32 @@ def price(order: Order) -> Money:
 def price(order: Order, discount_percent: int) -> Money:
     return order.total().minus_percent(discount_percent)
 ```
+
+### S4. У ресурса один владелец, и он его освобождает
+
+Ресурс (соединение, файл, блокировку, фоновую задачу) освобождает тот код, который его получил, на любом пути, в том числе при ошибке. Код, которому ресурс передали снаружи, пользуется им и не освобождает. Если ресурс передают вместе с обязанностью освободить его, это записано в контракте (C1).
+
+```python
+# Плохо: ошибка посреди выгрузки оставляет файл открытым
+def export(orders: list[Order], path: str) -> None:
+    file = open_file(path)
+    for order in orders:
+        file.write(order_to_csv(order))
+    file.close()
+```
+
+```python
+# Хорошо: файл закрывается на любом пути, в том числе при ошибке
+def export(orders: list[Order], path: str) -> None:
+    file = open_file(path)
+    try:
+        for order in orders:
+            file.write(order_to_csv(order))
+    finally:
+        file.close()
+```
+
+> **Пример:** точка входа открывает соединение с базой и закрывает его при остановке; адаптеры, которые им пользуются, его не закрывают.
 
 ---
 
@@ -488,13 +516,39 @@ class Fulfillment:
             order.postpone_shipping()
 ```
 
+### T3. У вызова внешней системы есть предел времени, а повтор безопасен
+
+Внешняя система может не ответить вовсе, а ожидание без предела держит запрос, соединение и поток. У каждого вызова есть предел времени, заданный у клиента или у самого вызова.
+
+> **Пример:** `HttpClient(base_url=env("ACQUIRER_URL"), timeout_seconds=10)` в точке входа: зависший эквайринг проваливает оплату за 10 секунд, а не держит запрос, пока покупатель не сдастся.
+
+Вызов, у которого вышло время, мог всё же выполниться. Поэтому его повторяют, только когда повтор безопасен: операция идемпотентна по природе (чтение, установка значения) или несёт ключ, по которому внешняя система узнаёт повтор. Остальные вызовы автоматически не повторяют.
+
+```python
+# Плохо: ответ потерялся по дороге, банк списал деньги, а повтор списывает их ещё раз
+def pay(self, order: Order, card_token: str) -> Receipt:
+    try:
+        return self._acquirer.charge(order.total(), card_token)
+    except PaymentUnavailable:
+        return self._acquirer.charge(order.total(), card_token)
+```
+
+```python
+# Хорошо: повтор несёт ключ, по которому банк его узнаёт и не списывает снова
+def pay(self, order: Order, card_token: str) -> Receipt:
+    try:
+        return self._acquirer.charge(order.total(), card_token, idempotency_key=order.id())
+    except PaymentUnavailable:
+        return self._acquirer.charge(order.total(), card_token, idempotency_key=order.id())
+```
+
 ---
 
 ## A - Always handle errors
 
 ### A1. Ошибку обрабатывают или передают выше
 
-Ошибку нельзя потерять. Код либо делает с ней что-то осмысленное, либо отдаёт её вызывающему. Пустых обработчиков нет. Ловят только ту ошибку, которую ждут и с которой знают, что делать: перехват "всего подряд" прячет и ошибки, о которых автор не думал.
+Ошибку нельзя потерять. Код либо делает с ней что-то осмысленное, либо отдаёт её вызывающему. Пустых обработчиков нет. Обрабатывают только ту ошибку, которую ждут и с которой знают, что делать: обработка "всего подряд" прячет и ошибки, о которых автор не думал.
 
 ```python
 # Плохо: ошибка проглочена, чек не отправлен, и следа нигде нет
@@ -530,6 +584,8 @@ def total(order: Order) -> Money:
 def total(order: Order) -> Money:
     return sum_lines(order.lines())
 ```
+
+Где передать ошибку некому, как в фоновой задаче или консьюмере очереди, верхний обработчик - сам этот код: он пишет ошибку в лог и продолжает работу. Ошибку, которую не передали выше, сообщают, а не теряют.
 
 В одном вызове встречаются все три вида ошибок: ожидаемая (A1), переведённая адаптером (T2) и та, которую не ловят (A2).
 
@@ -594,6 +650,8 @@ class CourierApiShipping:
 Заранее продумывают только то, что дорого изменить потом: формат хранимых данных и наш HTTP API для внешних потребителей.
 
 > **Пример:** сумму сразу хранят вместе с валютой: добавить валюту в миллионы уже записанных строк дорого, а переименовать метод дёшево.
+
+Хранимые данные несут версию своего формата: тогда новый код читает то, что записал старый.
 
 ### N2. Интерфейс - только там, где вторая реализация реальна
 
@@ -672,6 +730,10 @@ class CashOnDelivery(PaymentMethod):
         self._tasks.return_cash(receipt)
         return RefundResult.OPERATOR_TASK_CREATED
 ```
+
+Использование, которое реализация не может обслужить, отклоняет её тип или её создание, а не только документация.
+
+> **Пример:** блокировка, общая для нескольких процессов, принимает общее для них хранилище; получив память одного процесса, она падает при создании, а не двумя держателями в продакшене.
 
 Наследник - тоже реализация. Наследовать класс можно, только когда наследник полностью выполняет контракт родителя, а родитель создан для наследования.
 
@@ -841,72 +903,6 @@ RESERVATION_TTL_SECONDS = 30 * 60
 # Хорошо
 # Банк держит холд по карте 30 минут: дольше товар держать бессмысленно.
 RESERVATION_TTL_SECONDS = 30 * 60
-```
-
----
-
-## L - Layout
-
-Стиль, а не проектирование: эти два правила не меняют ни публичный API, ни границы, и их может держать форматтер или линтер.
-
-### L1. Перечень параметров сохраняет их порядок
-
-Проверки, присваивания, документация и вызовы перечисляют параметры в порядке сигнатуры. Тогда читатель сопоставляет их с одного взгляда.
-
-```python
-# Плохо: у сигнатуры, проверок, полей и вызова свой порядок у каждого
-class Reservation:
-    def __init__(self, sku: str, quantity: int, hold_minutes: int) -> None:
-        check_positive(hold_minutes)
-        check_sku(sku)
-        self.quantity = quantity
-        self.hold_minutes = hold_minutes
-        self.sku = sku
-
-Reservation(hold_minutes=30, quantity=2, sku="sku-1")
-```
-
-```python
-# Хорошо: один порядок везде
-class Reservation:
-    def __init__(self, sku: str, quantity: int, hold_minutes: int) -> None:
-        check_sku(sku)
-        check_positive(hold_minutes)
-        self.sku = sku
-        self.quantity = quantity
-        self.hold_minutes = hold_minutes
-
-Reservation(sku="sku-1", quantity=2, hold_minutes=30)
-```
-
-### L2. Тело делится на блоки по одному шагу
-
-Пустая строка разделяет шаги тела. В конструкторе три блока: проверки аргументов, то, что дают аргументы, и то, что он создаёт сам. Цепочка ранних выходов - один блок.
-
-```python
-# Плохо: сплошные строки, шагов не видно
-class Cart:
-    def __init__(self, customer_id: str, limit: int) -> None:
-        check_customer(customer_id)
-        check_positive(limit)
-        self._customer_id = customer_id
-        self._limit = limit
-        self._items = []
-        self._created_at = today()
-```
-
-```python
-# Хорошо: проверки, то, что дают аргументы, то, что корзина создаёт сама
-class Cart:
-    def __init__(self, customer_id: str, limit: int) -> None:
-        check_customer(customer_id)
-        check_positive(limit)
-
-        self._customer_id = customer_id
-        self._limit = limit
-
-        self._items = []
-        self._created_at = today()
 ```
 
 ---
@@ -1258,8 +1254,10 @@ def test_repeated_payment_does_not_charge_again() -> None:
 | S1 | C++ Core Guidelines ES.3; Microsoft .NET Architecture Guides; OWASP ASVS 1.1.6; Linux kernel coding style. Оговорка про похожий код: Go Proverbs, Google Testing Blog | Вредны копии, изменённые несогласованно (Juergens et al. 2009); остальные копии ошибок не добавляют (Rahman et al. 2010; Kapser & Godfrey 2008) |
 | S2 | C++ Core Guidelines C.2, C.40; Effective Java 16; Rust API Guidelines C-VALIDATE; .NET Design Guidelines | Прямых исследований мало |
 | S3 | C++ Core Guidelines I.2, Con.1; Effective Java 17; Google Python Style; NASA/JPL Power of Ten, правило 6; Twelve-Factor App | 97% ошибок конкурентности, не считая взаимных блокировок, - нарушение атомарности или порядка доступа к общему состоянию (Lu et al. 2008) |
+| S4 | C++ Core Guidelines R.1, E.6; Effective Java 9; The Rust Book, гл. 15 (Drop); Effective Go (Defer); PEP 343 | Прямых исследований мало |
 | T1 | OWASP Input Validation Cheat Sheet; OWASP ASVS 5.1; SEI CERT MET00-J; The Rust Book, гл. 9; Effective Java 49; C++ Core Guidelines I.4 | Уязвимости от непроверенного ввода занимают 1, 3, 5 и 7 места в CWE Top 25 за 2024 год |
 | T2 | Effective Java 73; The Rust Book, гл. 9; .NET Design Guidelines; Google Go Style; Google AIP-193; C++ Core Guidelines I.10 | Прямых исследований нет |
+| T3 | AWS Builders' Library (таймауты и повторы; безопасные повторы с идемпотентными API); Google SRE Book, гл. 22; Azure Architecture Center (Retry pattern); gRPC deadlines; Google AIP-155 | Прямых исследований нет |
 | A1 | Effective Java 77; Go Code Review Comments (Handle Errors); PEP 8 и PEP 20; .NET CA1031; SEI CERT ERR00-J | 92% катастрофических сбоев в пяти распределённых системах - неверная обработка явно сообщённой ошибки; в четверти случаев её просто проигнорировали (Yuan et al. 2014) |
 | A2 | Effective Java 70; The Rust Book, гл. 9; C++ Core Guidelines E.17; Go Code Review Comments (Don't Panic); .NET Design Guidelines | Перехват слишком общего исключения связан с ошибками в части проектов (de Padua & Shang 2018) |
 | A3 | Effective Java 75; Rust API Guidelines C-GOOD-ERR; .NET Design Guidelines (Designing Custom Exceptions) | Прямых исследований нет |
@@ -1271,8 +1269,6 @@ def test_repeated_payment_does_not_charge_again() -> None:
 | E1 | C++ Core Guidelines ES.45, NL.19; .NET Design Guidelines; SEI CERT DCL06-C; Linux kernel coding style; Swift API Design Guidelines (Use Terminology Well); Google AIP-141 и Prometheus naming (единица в имени) | Со словами вместо сокращений ошибки находят на 14-19% быстрее (Hofmeister et al. 2017; Schankin et al. 2018); имена, не совпадающие с кодом, разработчики считают плохой практикой (Arnaoudova et al. 2016), а неудачные имена идут вместе с большим числом предупреждений статического анализа (Butler et al. 2010) |
 | E2 | PEP 8; PEP 20; Google Style Guides; C++ Core Guidelines NL.4; Software Engineering at Google, гл. 8 | Необычный для своего проекта код чаще содержит ошибки (Ray et al. 2016) |
 | E3 | C++ Core Guidelines NL.1, NL.2; Google Style Guides; Google Engineering Practices; Linux kernel coding style | Прямых исследований мало |
-| L1 | .NET Design Guidelines (единый порядок и имена параметров). Это одна экосистема | Перепутанные аргументы - реальный дефект (Rice et al. 2017) |
-| L2 | PEP 8 (пустые строки в функциях отмечают логические части); Google Java Style 4.6.1 | Пустые строки - один из самых сильных признаков читаемости в модели, обученной на оценках разработчиков (Buse & Weimer 2010) |
 
 ### Чего здесь нет и почему
 
@@ -1285,9 +1281,10 @@ def test_repeated_payment_does_not_charge_again() -> None:
 | Тест раньше кода (TDD) | порядок "тест до или после" на результат не влияет (Fucci et al. 2017) |
 | Лимит длины функции | руководства расходятся, исследования противоречат друг другу |
 | Пакеты по фичам, а не по слоям | в руководствах не найдено, сравнительных исследований нет |
+| Оформление кода: один порядок параметров во всех перечнях, пустые строки между шагами тела | стиль, а не проектирование: не меняет ни публичный API, ни границы и разное в разных языках; ему место в руководстве по стилю языка, а держит его форматтер |
 
 ### Источники
 
-Руководства: [C++ Core Guidelines](https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines), [Effective Java](https://www.informit.com/store/effective-java-9780134686097), [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments), [Go Proverbs](https://go-proverbs.github.io), [Google Go Style](https://google.github.io/styleguide/go/decisions), [Google C++ Style](https://google.github.io/styleguide/cppguide.html), [Google Python Style](https://google.github.io/styleguide/pyguide.html), [Google Engineering Practices](https://google.github.io/eng-practices/review/), [Software Engineering at Google](https://abseil.io/resources/swe-book), [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/checklist.html), [The Rust Book, гл. 9](https://doc.rust-lang.org/book/ch09-03-to-panic-or-not-to-panic.html), [.NET Design Guidelines](https://learn.microsoft.com/dotnet/standard/design-guidelines/), [.NET Architecture Guides](https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/architectural-principles), [Azure Architecture Center](https://learn.microsoft.com/azure/architecture/guide/design-principles/design-for-evolution), [PEP 8](https://peps.python.org/pep-0008), [PEP 20](https://peps.python.org/pep-0020), [.NET CA1031](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1031), [SEI CERT ERR00-J](https://cmu-sei.github.io/secure-coding-standards/sei-cert-oracle-coding-standard-for-java/rules/exceptional-behavior-err/err00-j), [OWASP Input Validation Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html), [CWE Top 25](https://cwe.mitre.org/top25/archive/2024/2024_top25_list), [Linux kernel coding style](https://kernel.org/doc/html/latest/process/coding-style.html), [Twelve-Factor App](https://12factor.net), [Swift API Design Guidelines](https://www.swift.org/documentation/api-design-guidelines/), [Go context package](https://pkg.go.dev/context), [.NET Parameter Design](https://learn.microsoft.com/dotnet/standard/design-guidelines/parameter-design), [.NET Designing Custom Exceptions](https://learn.microsoft.com/previous-versions/dotnet/netframework-3.5/ms229064(v=vs.90)), [Rust API Guidelines C-GOOD-ERR](https://rust-lang.github.io/api-guidelines/interoperability.html), [Google AIP-141](https://google.aip.dev/141), [Prometheus naming](https://prometheus.io/docs/practices/naming/), [Google Java Style](https://google.github.io/styleguide/javaguide.html).
+Руководства: [C++ Core Guidelines](https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines), [Effective Java](https://www.informit.com/store/effective-java-9780134686097), [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments), [Go Proverbs](https://go-proverbs.github.io), [Google Go Style](https://google.github.io/styleguide/go/decisions), [Google C++ Style](https://google.github.io/styleguide/cppguide.html), [Google Python Style](https://google.github.io/styleguide/pyguide.html), [Google Engineering Practices](https://google.github.io/eng-practices/review/), [Software Engineering at Google](https://abseil.io/resources/swe-book), [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/checklist.html), [The Rust Book, гл. 9](https://doc.rust-lang.org/book/ch09-03-to-panic-or-not-to-panic.html), [.NET Design Guidelines](https://learn.microsoft.com/dotnet/standard/design-guidelines/), [.NET Architecture Guides](https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/architectural-principles), [Azure Architecture Center](https://learn.microsoft.com/azure/architecture/guide/design-principles/design-for-evolution), [PEP 8](https://peps.python.org/pep-0008), [PEP 20](https://peps.python.org/pep-0020), [.NET CA1031](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1031), [SEI CERT ERR00-J](https://cmu-sei.github.io/secure-coding-standards/sei-cert-oracle-coding-standard-for-java/rules/exceptional-behavior-err/err00-j), [OWASP Input Validation Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html), [CWE Top 25](https://cwe.mitre.org/top25/archive/2024/2024_top25_list), [Linux kernel coding style](https://kernel.org/doc/html/latest/process/coding-style.html), [Twelve-Factor App](https://12factor.net), [Swift API Design Guidelines](https://www.swift.org/documentation/api-design-guidelines/), [Go context package](https://pkg.go.dev/context), [.NET Parameter Design](https://learn.microsoft.com/dotnet/standard/design-guidelines/parameter-design), [.NET Designing Custom Exceptions](https://learn.microsoft.com/previous-versions/dotnet/netframework-3.5/ms229064(v=vs.90)), [Rust API Guidelines C-GOOD-ERR](https://rust-lang.github.io/api-guidelines/interoperability.html), [Google AIP-141](https://google.aip.dev/141), [Prometheus naming](https://prometheus.io/docs/practices/naming/), [Effective Go](https://go.dev/doc/effective_go#defer), [The Rust Book, гл. 15](https://doc.rust-lang.org/book/ch15-03-drop.html), [PEP 343](https://peps.python.org/pep-0343), [AWS Builders' Library: timeouts and retries](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/), [AWS Builders' Library: safe retries](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/), [Google SRE Book, гл. 22](https://sre.google/sre-book/addressing-cascading-failures/), [Azure Retry pattern](https://learn.microsoft.com/azure/architecture/patterns/retry), [gRPC deadlines](https://grpc.io/docs/guides/deadlines/), [Google AIP-155](https://google.aip.dev/155).
 
-Исследования: [Mo et al. 2019](https://www.cs.drexel.edu/~yc349/papers/2019/tse2019.pdf), [Yuan et al. 2014](https://gwern.net/doc/cs/algorithm/2014-yuan.pdf), [Zimmermann & Nagappan 2007](https://thomas-zimmermann.com/publications/files/zimmermann-issre-2007.pdf), [Juergens et al. 2009](https://ar5iv.labs.arxiv.org/html/1701.05472), [Rahman et al. 2010](https://www.microsoft.com/en-us/research/publication/clones-what-is-that-smell/), [Kapser & Godfrey 2008](https://cormack.uwaterloo.ca/~migod/papers/2008/emse08-ClonePatterns.pdf), [Lu et al. 2008](https://www.cs.columbia.edu/~junfeng/10fa-e6998/papers/concurrency-bugs.pdf), [Xu et al. 2015](https://cseweb.ucsd.edu/~tixu/papers/fse15.pdf), [Tan et al. 2007](https://www.cs.purdue.edu/homes/lintan/publications/icomment_sosp07.pdf), [Spadini et al. 2019](https://d-nb.info/1174174781/34), [Hofmeister et al. 2017](https://www.se.cs.uni-saarland.de/publications/docs/HoSeHo17.pdf), [Schankin et al. 2018](https://brains-on-code.github.io/descriptive-compound-identifier-names.pdf), [Ray et al. 2016](https://arxiv.org/abs/1506.01159), [Prechelt et al. 2001](https://ps.ipd.kit.edu/180_778.php), [Prechelt et al. 2003](https://ps.ipd.kit.edu/180_837.php), [Hall et al. 2014](https://uhra.herts.ac.uk/handle/2299/14912), [Fucci et al. 2017](https://arxiv.org/abs/1611.05994), [de Padua & Shang 2018](https://ece.uwaterloo.ca/~wshang/pubs/MSR2018_GUI.pdf), [Rice et al. 2017](https://research.google/pubs/detecting-argument-selection-defects/), [Arnaoudova et al. 2016](https://doi.org/10.1007/s10664-014-9350-8), [Butler et al. 2010](https://core.ac.uk/download/82911858.pdf), [Buse & Weimer 2010](https://web.eecs.umich.edu/~weimerw/p/weimer-tse2010-readability-preprint.pdf).
+Исследования: [Mo et al. 2019](https://www.cs.drexel.edu/~yc349/papers/2019/tse2019.pdf), [Yuan et al. 2014](https://gwern.net/doc/cs/algorithm/2014-yuan.pdf), [Zimmermann & Nagappan 2007](https://thomas-zimmermann.com/publications/files/zimmermann-issre-2007.pdf), [Juergens et al. 2009](https://ar5iv.labs.arxiv.org/html/1701.05472), [Rahman et al. 2010](https://www.microsoft.com/en-us/research/publication/clones-what-is-that-smell/), [Kapser & Godfrey 2008](https://cormack.uwaterloo.ca/~migod/papers/2008/emse08-ClonePatterns.pdf), [Lu et al. 2008](https://www.cs.columbia.edu/~junfeng/10fa-e6998/papers/concurrency-bugs.pdf), [Xu et al. 2015](https://cseweb.ucsd.edu/~tixu/papers/fse15.pdf), [Tan et al. 2007](https://www.cs.purdue.edu/homes/lintan/publications/icomment_sosp07.pdf), [Spadini et al. 2019](https://d-nb.info/1174174781/34), [Hofmeister et al. 2017](https://www.se.cs.uni-saarland.de/publications/docs/HoSeHo17.pdf), [Schankin et al. 2018](https://brains-on-code.github.io/descriptive-compound-identifier-names.pdf), [Ray et al. 2016](https://arxiv.org/abs/1506.01159), [Prechelt et al. 2001](https://ps.ipd.kit.edu/180_778.php), [Prechelt et al. 2003](https://ps.ipd.kit.edu/180_837.php), [Hall et al. 2014](https://uhra.herts.ac.uk/handle/2299/14912), [Fucci et al. 2017](https://arxiv.org/abs/1611.05994), [de Padua & Shang 2018](https://ece.uwaterloo.ca/~wshang/pubs/MSR2018_GUI.pdf), [Rice et al. 2017](https://research.google/pubs/detecting-argument-selection-defects/), [Arnaoudova et al. 2016](https://doi.org/10.1007/s10664-014-9350-8), [Butler et al. 2010](https://core.ac.uk/download/82911858.pdf).
