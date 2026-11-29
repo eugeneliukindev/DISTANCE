@@ -114,13 +114,14 @@ The principles do not depend on the language. The examples are written in Python
 | `class Orders(Interface)` | an interface: only methods, without code |
 | `class CashOnDelivery(PaymentMethod)` | the class implements the interface |
 | `Order \| None` | the value may be absent |
+| `Callable[[bytes], None]` | a function that takes bytes and returns nothing |
 | `self._status` | a private field |
 | `raise SomeError(...)` | raise an exception; in a language without exceptions - return an error |
 | `try: ... finally: ...` | the `finally` part runs on every path, an error included; in Go it is `defer`, in Rust and C++ a destructor |
 | `# ...` above a method | the method's documentation |
 | `...` | code omitted |
 
-A short example shows only what relates to the rule: constructors, handlers and the rest of the code are omitted. How everything fits together is shown in the [full example](#full-example-paying-for-an-order). An example stands right after the statement it illustrates. An example marked "Bad: too much" shows a rule applied where its condition does not hold.
+A short example shows only what relates to the rule: constructors, handlers and the rest of the code are omitted where the rule is not about them. An example stands right after the statement it illustrates. An example marked "Bad: too much" shows a rule applied where its condition does not hold.
 
 The shop types (`Order`, `Cart`, `Money` with methods `rub`, `plus`, `minus_percent`, `is_at_least` and others) are assumed to be defined already. In a language without inheritance the part of C2 about subclasses is not needed.
 
@@ -128,13 +129,10 @@ Instead of specific libraries and frameworks, the examples use placeholder types
 
 | Placeholder type | What it does |
 |---|---|
-| `HttpRequest`, `HttpResponse` | an incoming request and response. `request.path_param(name)` is a path parameter, `request.json_string(name)` is a string field of the body or `None`. `HttpResponse(status, body)` |
 | `HttpClient` | outgoing HTTP requests; `HttpClient(base_url, timeout_seconds)` waits for an answer at most `timeout_seconds`. `post(path, body, headers)` returns an `HttpResult` with fields `status` and `body` (parsed JSON or `None`). A network failure or timeout -> `NetworkError` |
 | `Database` | a Postgres client. `fetch_one(sql, params)` returns a row as a "column -> value" dictionary or `None`, `execute(sql, params)` runs a statement |
-| `RedisClient` | a Redis client. `hgetall(key)` reads a whole hash, `hset(key, field, value)` writes one field |
-| `Router` | any HTTP server or framework |
-| `Mock`, `expect_error` | a mock from any mocking library; a check that a function raises the expected exception |
-| `copy_of(x)` | an independent copy of an object |
+| `RedisClient` | a Redis client. `hgetall(key)` reads a whole hash, `hset(key, field, value)` writes one field, `publish(channel, payload)` sends bytes to a Pub/Sub channel |
+| `serialize(x)` | turns an object into bytes |
 | `env(name)`, `today()` | an environment variable; the current date |
 | `open_file(path)` | opens a file for writing: `write(text)`, `close()` |
 
@@ -144,7 +142,7 @@ Instead of specific libraries and frameworks, the examples use placeholder types
 
 ### D1. The public API is simpler than the internals
 
-Extract a function, class or module when it hides something and its public API is simpler than the code it replaces. Length alone is no reason to split, and neither is a wrapper that only passes the call on. Everything is private unless code outside needs it.
+Extract a function, class or module when its name tells a meaning of its own and it either hides something behind a public API simpler than the code it replaces or gives one place to logic that several callers share. Length alone is no reason to split. Neither is a wrapper that only passes the call on, unless it fulfills a contract its caller needs, such as an interface the caller declared (I3). Everything is private unless code outside needs it.
 
 A function, class or module takes the complexity on itself: the caller makes one simple call, and the internals do all the work.
 
@@ -167,29 +165,31 @@ class HttpAcquirer:
 receipt = acquirer.charge(order.total(), card_token, idempotency_key=order.id())
 ```
 
-Length alone is no reason to split code.
+Length alone is no reason to split code: a reader who jumps between helpers to put simple logic back together gains nothing.
 
 ```python
 # Bad: to understand one rule you read three functions
-def price(order: Order) -> Money:
-    if is_big(order):
-        return with_discount(order)
+def price(order: Order, big_order_from: Money, discount_percent: int) -> Money:
+    if is_big(order, big_order_from):
+        return with_discount(order, discount_percent)
     return order.total()
 
-def is_big(order: Order) -> bool:
-    return order.total().is_at_least(Money.rub(10000))
+def is_big(order: Order, big_order_from: Money) -> bool:
+    return order.total().is_at_least(big_order_from)
 
-def with_discount(order: Order) -> Money:
-    return order.total().minus_percent(10)
+def with_discount(order: Order, discount_percent: int) -> Money:
+    return order.total().minus_percent(discount_percent)
 ```
 
 ```python
-# Good: the whole rule is in one place
-def price_after_volume_discount(order: Order) -> Money:
-    if order.total().is_at_least(BIG_ORDER_FROM):
-        return order.total().minus_percent(BIG_ORDER_DISCOUNT_PERCENT)
+# Good: the whole rule is in one place; the threshold and the percent come from its owner (S1)
+def price_after_volume_discount(order: Order, big_order_from: Money, discount_percent: int) -> Money:
+    if order.total().is_at_least(big_order_from):
+        return order.total().minus_percent(discount_percent)
     return order.total()
 ```
+
+A helper earns its place when its name says enough that the reader does not open it, or when several places share it: `ships_free` in S1 is both.
 
 A wrapper that hides nothing is no reason either: the caller learns one more name and gets no less code.
 
@@ -205,6 +205,28 @@ order = order_service.get(order_id)
 ```python
 # Good: the caller uses Orders directly
 order = orders.get(order_id)
+```
+
+A thin class is worth it when it gives its caller a contract the caller needs, such as an interface the caller declared (I3) with the external system hidden behind it.
+
+```python
+# Bad: the whole class is one call passed on; the caller still picks the channel and builds the bytes
+class RedisPubSubBus:
+    def publish(self, channel: str, payload: bytes) -> None:
+        self._redis_client.publish(channel, payload)
+```
+
+```python
+# Good: thin, but it fulfills the interface the catalog declared and hides the channel and the format
+# catalog/prices.py
+class PriceEvents(Interface):  # the tests have a fake of it (N2)
+    def price_changed(self, sku: str, price: Money) -> None: ...
+
+# catalog/redis_price_events.py
+class RedisPriceEvents(PriceEvents):
+    def price_changed(self, sku: str, price: Money) -> None:
+        payload = serialize(PriceChanged(sku, price))
+        self._redis_client.publish("price_changed", payload)
 ```
 
 What the caller does not need stays private: whatever is public, someone starts to call, and then it can no longer be changed freely.
@@ -294,7 +316,7 @@ If there is only one caller, do not split the interface.
 
 ### D4. What changes together lives together
 
-Code that changes for one reason lives in one module, and code that changes for different reasons lives apart. Cut a module around the knowledge it hides, such as an area of the domain or an external system, not around the kind of code, such as all the interfaces, all the models or all the helpers.
+Code that changes for one reason lives in one module, and code that changes for different reasons lives apart. Cut a module around the knowledge it hides, such as an area of the domain or an external system, not around the kind of code, such as all the interfaces, all the models or all the helpers. A module holds only its own knowledge, and not only in its code: its names, types, settings, errors, logs and metrics, comments, documentation, dependencies and tests do not tell what the code that uses it does, such as which business events it handles or which state it changes, unless the module's own job needs that.
 
 A change of one business rule should touch one module. When the modules are cut by the kind of code, every rule is spread over all of them.
 
@@ -314,7 +336,52 @@ shop/
   cart/        cart.py
 ```
 
-An adapter is cut by knowledge too: it hides one external system (I1). So the separation of business logic and adapters in the [full example](#full-example-paying-for-an-order) follows this rule, and it lives inside the package of its area.
+An adapter is cut by knowledge too: it hides one external system (I1) and lives inside the package of its area, like `orders/postgres.py` above.
+
+Knowledge leaks not only through code. A component that knows why one of its users needs it changes whenever that user changes, and every other user reads about someone else's job.
+
+```python
+# Bad: the transport knows what Checkout does with a message
+class RedisPubSubBus:
+    def __init__(self, redis_client: RedisClient, cart_totals: CartTotals) -> None:
+        self._redis_client = redis_client
+        self._cart_totals = cart_totals
+
+    # Delivers the messages of the channel to on_message.
+    # On "price_changed" Checkout drops its cached cart totals.
+    def subscribe(self, channel: str, on_message: Callable[[bytes], None]) -> None:
+        ...
+        if channel == "price_changed":
+            self._cart_totals.invalidate_all()
+```
+
+```python
+# Good: the bus knows only Redis Pub/Sub; what a message means is known to the one who subscribes
+class RedisPubSubBus:
+    # Calls on_message with every message published to the channel after this call, in the order of publishing.
+    # A message published while nobody is subscribed is lost: Redis Pub/Sub does not store messages.
+    def subscribe(self, channel: str, on_message: Callable[[bytes], None]) -> None: ...
+
+# main.py: the entry point connects the bus with the one who needs it
+bus.subscribe("price_changed", cart_totals.on_price_changed)
+```
+
+The same leak goes through everything a component holds:
+
+| Where | Leak: the component knows its user | Its own knowledge |
+|---|---|---|
+| Names | `publish_price_change_for_checkout()` | `publish(channel, payload)` |
+| Types and data | `subscribe` hands out a `CartTotalsUpdate` | it hands out bytes, and the subscriber parses them (T1) |
+| Settings | `RedisPubSubBus(cart_cache_ttl_seconds=...)` | only what the transport itself uses, such as the Redis client |
+| Errors | the bus raises `CartTotalsStale` | the bus raises `BusUnavailable`; what that means for the cart is decided by Checkout |
+| Logs and metrics | the bus logs "cart totals invalidated" | the bus counts delivered messages; Checkout logs its own action |
+| Comments and documentation | "Checkout drops its cache on this message" | what the bus guarantees and what it does not: the order, the loss without subscribers (C1) |
+| Dependencies and resources | the bus imports `checkout` or holds its cache | the bus holds only its Redis client; who opens a subscription closes it (S4) |
+| Tests and examples | a test of the bus checks that the cart cache is empty | a test of the bus checks that a published message reaches the subscriber |
+
+The documentation of the system, unlike the documentation of one component, describes how components work together: "on `price_changed` Checkout recounts cart totals" belongs to the architecture notes or to Checkout.
+
+> **Example:** a use case knows the interfaces of its adapters, because running the operation is its own job; the adapters do not know the use case (I3).
 
 ### D5. A behavior is chosen by an enum, not a bool
 
@@ -383,14 +450,15 @@ def add_to_cart(redis: RedisClient, customer_id: str, sku: str, quantity: int) -
 ```
 
 ```python
-# Good: the rule lives in Cart, only the adapter knows Redis
+# Good: the rule lives in Cart, its limit is a setting of Shopping (S1), only the adapter knows Redis
 class Shopping:
-    def __init__(self, carts: RedisCarts) -> None:
+    def __init__(self, carts: RedisCarts, max_cart_items: int = 20) -> None:
         self._carts = carts
+        self._max_cart_items = max_cart_items
 
     def add_to_cart(self, customer_id: str, sku: str, quantity: int) -> None:
         cart = self._carts.get(customer_id)
-        cart.add(sku, quantity)  # raises CartFull if there are already 20 items
+        cart.add(sku, quantity, self._max_cart_items)  # raises CartFull if the cart is already full
         self._carts.save(cart)
 
 class RedisCarts:  # adapter: Redis keys, commands and format are only here
@@ -492,13 +560,13 @@ Only the use case knows which steps make up the operation: an adapter sees one s
 # Bad: each adapter commits on its own; if saving the order fails, the stock stays reserved
 class PostgresStock:
     def reserve_all(self, lines: list[OrderLine]) -> None:
-        self._db.execute("UPDATE stock SET reserved = reserved + $1 WHERE sku = $2", ...)
-        self._db.commit()
+        self._database.execute("UPDATE stock SET reserved = reserved + $1 WHERE sku = $2", ...)
+        self._database.commit()
 
 class PostgresOrders:
     def save(self, order: Order) -> None:
-        self._db.execute("INSERT INTO orders ...", ...)
-        self._db.commit()
+        self._database.execute("INSERT INTO orders ...", ...)
+        self._database.commit()
 ```
 
 ```python
@@ -524,7 +592,7 @@ class Checkout:
 
 ### S1. Every piece of knowledge has one owner
 
-A decision is anything that could have been otherwise, such as a business rule, a format, a threshold, an algorithm, a choice of provider. Every decision is written in one place. Code that looks alike but changes for different reasons is two decisions and stays separate.
+A decision is anything that could have been otherwise, such as a business rule, a format, a threshold, an algorithm, a choice of provider. Every decision is written in one place. Code that looks alike but changes for different reasons is two decisions and stays separate. A fact that could not be otherwise, such as the seconds in a minute, is a constant. A value of policy, such as a limit, a threshold or a number of retries, belongs to the component that applies it: the component takes it when it is created or with the call, with a default where one makes sense, and does not read it from a global constant.
 
 Such a decision is a piece of knowledge. Code is split by knowledge, not by execution steps; the one place is a function, class or module, and knowledge that changes together lives together.
 
@@ -541,19 +609,25 @@ free_shipping = cart.total().is_at_least(Money.rub(5000))
 ```
 
 ```python
-# Good: the knowledge belongs to shipping/tariff.py
-FREE_SHIPPING_FROM = Money.rub(5000)
+# Good: the knowledge belongs to shipping/tariff.py; the amounts are the tariff's settings
+class ShippingTariff:
+    def __init__(self, free_shipping_from: Money, shipping_cost: Money) -> None:
+        self._free_shipping_from = free_shipping_from
+        self._shipping_cost = shipping_cost
 
-def ships_free(order_total: Money) -> bool:
-    return order_total.is_at_least(FREE_SHIPPING_FROM)
+    def ships_free(self, order_total: Money) -> bool:
+        return order_total.is_at_least(self._free_shipping_from)
 
-def shipping_cost(order_total: Money) -> Money:
-    if ships_free(order_total):
-        return Money.rub(0)
-    return Money.rub(300)
+    def cost(self, order_total: Money) -> Money:
+        if self.ships_free(order_total):
+            return Money.rub(0)
+        return self._shipping_cost
 
 # http/cart_handler.py
-free_shipping = ships_free(cart.total())
+free_shipping = tariff.ships_free(cart.total())
+
+# main.py
+tariff = ShippingTariff(settings.free_shipping_from, settings.shipping_cost)
 ```
 
 Similar code that changes for different reasons is two pieces of knowledge, and it is not merged.
@@ -564,9 +638,39 @@ MAX_ITEMS = 20  # both items in a cart and rows on a report page
 ```
 
 ```python
-# Good: the cart limit is changed by the business, the page size by the report design
-MAX_CART_ITEMS = 20
-REPORT_PAGE_SIZE = 20
+# Good: the cart limit is changed by the business, the page size by the report design; each has its owner
+class Shopping:
+    def __init__(self, carts: RedisCarts, max_cart_items: int = 20) -> None: ...
+
+class SalesReport:
+    def __init__(self, orders: PaidOrders, page_size: int = 20) -> None: ...
+```
+
+A fact is a constant. A value of policy is given to the component that applies it: then it changes in the settings and not in the code, and a test gives it the value it needs.
+
+```python
+# Bad: the policy is fixed in a global constant, and the outbox cannot be given another one
+MAX_RETRY_ATTEMPTS = 3
+
+class Outbox:
+    def retry_later(self, order_id: str) -> None: ...  # gives up after MAX_RETRY_ATTEMPTS
+```
+
+```python
+# Good: the fact is a constant; the policy belongs to the outbox, with a default that makes sense
+SECONDS_PER_MINUTE = 60
+
+class Outbox:
+    def __init__(self, max_retry_attempts: int = 3) -> None:
+        self._max_retry_attempts = max_retry_attempts
+```
+
+A parameter is for a value of policy, not for every number: a fact and a number inside an algorithm stay in the code, and no configuration is built for them (N1).
+
+```python
+# Bad: too much - a fact that cannot change has become a setting
+class Outbox:
+    def __init__(self, max_retry_attempts: int = 3, seconds_per_minute: int = 60) -> None: ...
 ```
 
 ### S2. Only the owner changes an invariant
@@ -649,18 +753,18 @@ An invariant that ties several objects together has one owner, the root of the a
 This is S2 for a group of objects: if a part can be changed past the root, the root can no longer keep the rule.
 
 ```python
-# Bad: the limit "an order is at most 100 units" is bypassed through a line
+# Bad: the limit on the units of an order is bypassed through a line
 line = order.lines()[0]
 line.quantity = 500
 orders.save(order)
 ```
 
 ```python
-# Good: the line changes only through the order, and the order checks the limit
+# Good: the line changes only through the order, and the order checks the limit its use case gives it (S1)
 class Order:
-    def change_quantity(self, sku: str, quantity: int) -> None:
-        if self._units_without(sku) + quantity > MAX_UNITS_PER_ORDER:
-            raise OrderTooLarge(self._id, MAX_UNITS_PER_ORDER)
+    def change_quantity(self, sku: str, quantity: int, max_units_per_order: int) -> None:
+        if self._units_without(sku) + quantity > max_units_per_order:
+            raise OrderTooLarge(self._id, max_units_per_order)
         self._line(sku).quantity = quantity
 ```
 
@@ -707,7 +811,7 @@ class Delivery:
 class PostalCode:  # created means valid; does not change after creation
     def __init__(self, value: str) -> None:
         if len(value) != 6 or not value.isdigit():
-            raise InvalidAddress("a postal code must be 6 digits: " + value)
+            raise InvalidAddress(value)
         self.value = value
 
 class Delivery:
@@ -757,7 +861,7 @@ class CourierApiShipping:
     # Network failure or courier outage -> ShippingUnavailable.
     def ship(self, parcel: Parcel) -> str:
         try:
-            result = self._http.post("/v2/shipments", parcel_to_json(parcel), headers={})
+            result = self._http_client.post("/v2/shipments", parcel_to_json(parcel), headers={})
         except NetworkError as error:
             raise ShippingUnavailable(error)
         if result.status >= 500:
@@ -916,8 +1020,9 @@ class DefaultDiscountPolicy(DiscountPolicy):  # there is no other one and none i
 ```
 
 ```python
-# Good: a plain function, called directly
-def price_after_loyalty_discount(order: Order, customer: Customer) -> Money: ...
+# Good: a plain class, called directly
+class LoyaltyDiscount:
+    def price(self, order: Order, customer: Customer) -> Money: ...
 ```
 
 ```python
@@ -936,7 +1041,7 @@ class InMemoryOrders(Orders): ...
 
 ### C1. The contract is written in the public API
 
-In the documentation of a public method, write what a caller must know and cannot read from the name and types, such as a special case, a unit, an error, an order of calls, a duty to release a resource. When the name and types say it all, write nothing.
+In the documentation of a public method, write what a caller must know and cannot read from the name and types, such as a special case, a unit, an error, an order of calls, a duty to release a resource. When the name and types say it all, write nothing. Document the component's own contract, not what the code that uses it does: how components work together is written in the documentation of the system or of the code that uses them.
 
 ```python
 # Bad: what happens when stock runs short and how to release a reservation is unknown
@@ -956,6 +1061,8 @@ def reserve(self, sku: str, quantity: int) -> bool: ...
 # Returns the order by its id, or None if there is no such order.
 def get(self, order_id: str) -> Order | None: ...
 ```
+
+> **Example:** the documentation of `RedisPubSubBus` in D4 says what the transport guarantees; why Checkout subscribes to `price_changed` is written with Checkout or in the architecture of the system.
 
 ### C2. Every implementation fulfills the whole contract
 
@@ -1028,7 +1135,7 @@ def test_postgres_orders_keep_the_contract() -> None:  # slow: needs a real data
 
 ### E1. A name says what it is and why
 
-A name states the meaning in the domain, not the type or the internals. One concept has one word, taken from the standard of the domain where it has one. A quantity carries its unit. A number or string that stands for a decision gets a name; one that explains itself does not.
+A name states the meaning in the domain, not the type or the internals. One concept has one word, taken from the standard of the domain where it has one. A quantity carries its unit. A number or string that stands for a decision gets a name; one that explains itself does not. A value passed on without a change of meaning keeps its name, such as a parameter stored in a field; a new name marks a new meaning or form, such as `payload = serialize(message)`.
 
 ```python
 # Bad
@@ -1040,14 +1147,16 @@ def calc(o: Order, c: Customer) -> Money:
 ```
 
 ```python
-# Good
-GOLD_LEVEL = 3
-GOLD_DISCOUNT_PERCENT = 5
+# Good: the level and the percent are named settings of the discount (S1)
+class LoyaltyDiscount:
+    def __init__(self, gold_level: int, gold_discount_percent: int) -> None:
+        self._gold_level = gold_level
+        self._gold_discount_percent = gold_discount_percent
 
-def price_after_loyalty_discount(order: Order, customer: Customer) -> Money:
-    if customer.loyalty_level() >= GOLD_LEVEL:
-        return order.total().minus_percent(GOLD_DISCOUNT_PERCENT)
-    return order.total()
+    def price(self, order: Order, customer: Customer) -> Money:
+        if customer.loyalty_level() >= self._gold_level:
+            return order.total().minus_percent(self._gold_discount_percent)
+        return order.total()
 ```
 
 ```python
@@ -1072,355 +1181,48 @@ def notify_customer(customer_id: str, text: str) -> None: ...
 def hold(sku: str, hold_minutes: int) -> None: ...
 ```
 
+A value keeps its name on its way through the code: a new name makes the reader check whether it is a new thing.
+
+```python
+# Bad: the same value gets a new name at a step
+class RedisPubSubBus:
+    def __init__(self, redis_client: RedisClient) -> None:
+        self._redis = redis_client
+
+value_type = get_return_type(function)
+```
+
+```python
+# Good: the name follows the value and changes with its form
+class RedisPubSubBus:
+    def __init__(self, redis_client: RedisClient) -> None:
+        self._redis_client = redis_client
+
+return_type = get_return_type(function)
+payload = serialize(message)  # the message became bytes, so the name changed
+```
+
+```python
+# Bad: too much - the form changed but the name did not, and bytes pass for a message
+message = serialize(message)
+```
+
 ### E2. A comment explains only "why"
 
 A comment explains a reason the code cannot show. It does not retell the code.
 
 ```python
 # Bad
-# reservation is 30 minutes
-RESERVATION_TTL_SECONDS = 30 * 60
+class Reservations:
+    # a reservation is 30 minutes
+    def __init__(self, hold_minutes: int = 30) -> None: ...
 ```
 
 ```python
 # Good
-# The bank holds the card authorization for 30 minutes: keeping the item longer is pointless.
-RESERVATION_TTL_SECONDS = 30 * 60
-```
-
----
-
-## Full example: paying for an order
-
-A small but complete use case: `POST /orders/{order_id}/pay` with the body `{"card_token": "..."}`. The order is stored in Postgres, and the money is charged by an external acquirer API.
-
-```
-shop/
-  payments/           # [I2] knows nothing about orders
-    receipt.py        # Receipt and payment errors (domain types)
-    http_acquirer.py  # HttpAcquirer (adapter)
-  orders/             # [I2] knows payments, there is no reverse dependency
-    order.py          # Order (entity) and its invariant
-    payment.py        # OrderPayment (use case) and the interfaces it needs
-    postgres.py       # PostgresOrders (adapter)
-  http/
-    pay_handler.py    # handler
-  main.py             # entry point
-tests/
-  test_order_payment.py
-```
-
-### Request path
-
-```
-Legend
-  (Name)    outside world: client, database, external API
-  [Name]    system boundary: handler or adapter
-  {Name}    business logic: use case
-  <Name>    domain type: entity or value object
-  !Name     our exception
-  -N->      step N: a call
-  <---      result of the step
-  .....     what went wrong -> what is raised -> response to the client (chosen by the handler)
-
-Foreign errors (HTTP 402, network failure) are written in words:
-they never go past the adapter; !OurException is raised instead.
-
-==============================================================================
-
-(Client)                                                        outside world
-   |  POST /orders/o-1/pay   {"card_token": "tok_123"}
-   v
-[PayOrderHandler]                                               handler
-   |  JSON -> order_id = "o-1", card_token = "tok_123"
-   |  no card_token ......................... -> 400
-   v
-{OrderPayment}.pay("o-1", "tok_123")                            use case
-   |
-   |-1-> [PostgresOrders].get("o-1")                            adapter
-   |       --SELECT--> (Postgres)
-   |<---- <Order o-1, 990 RUB, NEW>           table row -> Order
-   |       no row -> None ................... !OrderNotFound -> 404
-   |       already PAID ..................... the order as is -> 200
-   |
-   |-2-> <Order>.ensure_payable()                               entity
-   |       status is not NEW ................ !OrderNotPayable -> 409
-   |
-   |-3-> [HttpAcquirer].charge(<990 RUB>, "tok_123", key="o-1") adapter
-   |       --POST /v1/charges--> (Acquirer)
-   |<---- <Receipt pay_77, 990 RUB>           response JSON -> Receipt
-   |       HTTP 402 ......................... !PaymentDeclined -> 402
-   |       network, timeout, 5xx ............ !PaymentUnavailable -> 503
-   |       any other answer ................. !AcquirerProtocolError -> 500
-   |
-   |-4-> <Order>.mark_paid(<Receipt>)                           entity
-   |       NEW -> PAID
-   |
-   |-5-> [PostgresOrders].save(<Order>)                         adapter
-   |       --UPDATE--> (Postgres)
-   |       Postgres failure ................. error as is -> 500
-   v
-[PayOrderHandler]                                               handler
-   |  <Order> -> JSON
-   v
-(Client)  200 {"order_id": "o-1", "status": "paid"}             outside world
-```
-
-### Who depends on whom
-
-An arrow means "imports". Domain types import nothing except each other; the database and HTTP clients (`Database`, `HttpClient`) are imported only by adapters and `main.py`. In Python and Go an adapter matches the interface without importing it; in Java, C# or Rust it names the interface explicitly, and that import also points inward.
-
-```
-[PayOrderHandler] -------> {OrderPayment} -------> <Order>, <Receipt>
- http/pay_handler           orders/payment          orders/order, payments/receipt
-                                  ^                        ^
-                                  | implement the          |
-                                  | Orders and             |
-                                  | Acquirer interfaces    |
-[PostgresOrders], [HttpAcquirer] -+------------------------+
- orders/postgres, payments/http_acquirer
-
-main.py -------> everything: creates adapters and passes them to the use case
-```
-
-### Code
-
-A tag like `# [S2]` marks the place where a rule is visible in the code. These are notes for the reader of the document: working code does not have them.
-
-**payments/receipt.py** - payment domain types. The use case imports them, so there is nothing from infrastructure here.
-
-```python
-class Receipt:  # [S3] value object: does not change after creation
-    def __init__(self, payment_id: str, amount: Money) -> None:
-        self.payment_id = payment_id
-        self.amount = amount
-
-# The bank refused. Retrying with the same card will not help.
-class PaymentDeclined(Exception): ...
-
-# The acquirer is unavailable. Can be retried later.
-class PaymentUnavailable(Exception): ...
-```
-
-**payments/http_acquirer.py** - adapter to the acquirer. Only it knows the URL, request fields and response codes.
-
-```python
-# Our request is wrong or the acquirer changed its API. A bug: nobody catches it.
-class AcquirerProtocolError(Exception): ...
-
-class HttpAcquirer:
-    def __init__(self, http: HttpClient) -> None:
-        self._http = http
-
-    # [D1] one call hides the whole acquirer protocol
-    # [C1] the contract is written above the method:
-    # Charges the full amount or nothing.
-    # A repeated call with the same idempotency_key does not charge again.
-    # Bank refusal -> PaymentDeclined. Network or service failure -> PaymentUnavailable.
-    def charge(self, amount: Money, card_token: str, idempotency_key: str) -> Receipt:
-        try:
-            result = self._http.post(
-                "/v1/charges",
-                {"amount": str(amount.amount), "currency": amount.currency, "card": card_token},
-                headers={"Idempotency-Key": idempotency_key},
-            )
-        except NetworkError as error:
-            raise PaymentUnavailable(error)  # [T2] foreign error -> ours
-        if result.status == 402:
-            raise PaymentDeclined()
-        if result.status >= 500:
-            raise PaymentUnavailable()
-        if result.status != 200 or result.body is None or "id" not in result.body:
-            raise AcquirerProtocolError(result.status)  # [A2] our bug or a changed API: goes up as is
-        return Receipt(result.body["id"], amount)  # [T1] foreign JSON -> our Receipt
-```
-
-**orders/order.py** - entity. The order itself makes sure only a new order can be paid.
-
-```python
-class OrderStatus(Enum):
-    NEW = "new"
-    PAID = "paid"
-    CANCELLED = "cancelled"
-
-class OrderNotFound(Exception): ...
-
-# The order is already paid or cancelled.
-class OrderNotPayable(Exception): ...
-
-class Order:
-    def __init__(self, order_id: str, total: Money, status: OrderStatus, payment_id: str | None) -> None:
-        self._id = order_id
-        self._total = total
-        self._status = status
-        self._payment_id = payment_id
-
-    def id(self) -> str:
-        return self._id
-
-    def total(self) -> Money:
-        return self._total
-
-    def status(self) -> OrderStatus:
-        return self._status
-
-    def payment_id(self) -> str | None:
-        return self._payment_id
-
-    # [S2] the rule "only a new order can be paid" lives only here
-    def ensure_payable(self) -> None:
-        if self._status != OrderStatus.NEW:
-            raise OrderNotPayable(self._id)
-
-    def mark_paid(self, receipt: Receipt) -> None:
-        self.ensure_payable()
-        self._status = OrderStatus.PAID
-        self._payment_id = receipt.payment_id
-```
-
-**orders/payment.py** - use case. Knows neither SQL nor HTTP. The interfaces exist because each has two implementations: the real one and a fake for tests.
-
-```python
-class Orders(Interface):  # [N2] the interface exists because there is a second implementation - the fake
-    def get(self, order_id: str) -> Order | None: ...
-    def save(self, order: Order) -> None: ...
-
-class Acquirer(Interface):  # [I3] declared by the use case that uses it; [D3] only what it uses
-    def charge(self, amount: Money, card_token: str, idempotency_key: str) -> Receipt: ...
-
-class OrderPayment:
-    def __init__(self, orders: Orders, acquirer: Acquirer) -> None:  # [I1] adapters come from outside
-        self._orders = orders
-        self._acquirer = acquirer
-
-    # Pays for the order by card.
-    # An already paid order is returned as is, without a second charge.
-    # Errors: OrderNotFound, OrderNotPayable, PaymentDeclined, PaymentUnavailable.
-    def pay(self, order_id: str, card_token: str) -> Order:
-        order = self._orders.get(order_id)
-        if order is None:
-            raise OrderNotFound(order_id)
-        if order.status() == OrderStatus.PAID:
-            return order  # [D2] a retry of a request already fulfilled is success, not an error
-        order.ensure_payable()
-        # [E2] The key is the order id: a retry after a failed save will not charge twice.
-        receipt = self._acquirer.charge(order.total(), card_token, idempotency_key=order.id())
-        order.mark_paid(receipt)
-        self._orders.save(order)
-        return order
-```
-
-**orders/postgres.py** - adapter to Postgres. Only it knows the table schema and the SQL.
-
-```python
-class PostgresOrders:
-    def __init__(self, db: Database) -> None:
-        self._db = db
-
-    def get(self, order_id: str) -> Order | None:
-        row = self._db.fetch_one(
-            "SELECT id, total_amount, currency, status, payment_id FROM orders WHERE id = $1",
-            [order_id],
-        )
-        if row is None:
-            return None
-        # [T1] table row -> Order
-        return Order(
-            row["id"],
-            Money(row["total_amount"], row["currency"]),
-            OrderStatus(row["status"]),
-            row["payment_id"],
-        )
-
-    def save(self, order: Order) -> None:
-        # [A2] a database failure is not caught here: it will reach the top-level handler
-        self._db.execute(
-            "UPDATE orders SET status = $1, payment_id = $2 WHERE id = $3",
-            [order.status().value, order.payment_id(), order.id()],
-        )
-```
-
-**http/pay_handler.py** - handler. Parses the request, calls business logic, translates its errors into HTTP statuses. Decides nothing itself.
-
-```python
-# POST /orders/{order_id}/pay  {"card_token": "..."}
-class PayOrderHandler:
-    def __init__(self, payment: OrderPayment) -> None:
-        self._payment = payment
-
-    def handle(self, request: HttpRequest) -> HttpResponse:
-        card_token = request.json_string("card_token")  # [T1] input is parsed at the boundary
-        if card_token is None:
-            return HttpResponse(400, {"error": "card_token is required"})
-        try:
-            order = self._payment.pay(request.path_param("order_id"), card_token)
-        except OrderNotFound:  # [T2] our errors -> HTTP statuses, only here
-            return HttpResponse(404, {"error": "order not found"})
-        except OrderNotPayable:
-            return HttpResponse(409, {"error": "order is already paid or cancelled"})
-        except PaymentDeclined:
-            return HttpResponse(402, {"error": "the bank declined the payment"})
-        except PaymentUnavailable:
-            return HttpResponse(503, {"error": "payment is temporarily unavailable, try again later"})
-        return HttpResponse(200, {"order_id": order.id(), "status": order.status().value})
-```
-
-**main.py** - entry point. The only place where adapters are created and everything is wired together. `Router` is a placeholder: any HTTP server or framework plugs in here.
-
-```python
-# [I1] the only place where adapters are created
-db = Database(env("DATABASE_URL"))
-acquirer = HttpAcquirer(HttpClient(base_url=env("ACQUIRER_URL"), timeout_seconds=10))
-payment = OrderPayment(PostgresOrders(db), acquirer)
-
-router = Router()
-router.post("/orders/{order_id}/pay", PayOrderHandler(payment).handle)
-router.serve(port=8080)
-```
-
-**tests/test_order_payment.py** - business logic tests on fakes, without a database or network.
-
-```python
-class InMemoryOrders:  # [N2] fake: a working in-memory implementation, not a mock
-    def __init__(self) -> None:
-        self._orders = {}  # order id -> Order
-
-    def get(self, order_id: str) -> Order | None:
-        return copy_of(self._orders.get(order_id))
-
-    def save(self, order: Order) -> None:
-        # A copy, like in a real database: a change made without save() must not be visible.
-        self._orders[order.id()] = copy_of(order)
-
-class ApprovingAcquirer:
-    def charge(self, amount: Money, card_token: str, idempotency_key: str) -> Receipt:
-        return Receipt("pay-1", amount)
-
-class DecliningAcquirer:  # [C2] the fake stays within the contract: raises only PaymentDeclined
-    def charge(self, amount: Money, card_token: str, idempotency_key: str) -> Receipt:
-        raise PaymentDeclined()
-
-def orders_with_new_order() -> InMemoryOrders:
-    orders = InMemoryOrders()
-    orders.save(Order("o-1", Money.rub(990), OrderStatus.NEW, payment_id=None))
-    return orders
-
-def test_paid_order_becomes_paid() -> None:
-    orders = orders_with_new_order()
-    OrderPayment(orders, ApprovingAcquirer()).pay("o-1", "card-token")
-    assert orders.get("o-1").status() == OrderStatus.PAID
-
-def test_declined_payment_keeps_order_new() -> None:
-    orders = orders_with_new_order()
-    payment = OrderPayment(orders, DecliningAcquirer())
-    expect_error(PaymentDeclined, lambda: payment.pay("o-1", "card-token"))
-    assert orders.get("o-1").status() == OrderStatus.NEW
-
-def test_repeated_payment_does_not_charge_again() -> None:
-    orders = orders_with_new_order()
-    OrderPayment(orders, ApprovingAcquirer()).pay("o-1", "card-token")
-    order = OrderPayment(orders, DecliningAcquirer()).pay("o-1", "card-token")
-    assert order.status() == OrderStatus.PAID
+class Reservations:
+    # The bank holds the card authorization for 30 minutes: keeping the item longer is pointless.
+    def __init__(self, hold_minutes: int = 30) -> None: ...
 ```
 
 ---
@@ -1437,7 +1239,7 @@ There are no strictly proven rules in code design. Almost all studies show a cor
 | D1 | C++ Core Guidelines C.3, C.9; Effective Java 15; Rust API Guidelines C-STRUCT-PRIVATE; PEP 8; .NET Design Guidelines | Files with an unstable interface contain bugs noticeably more often and change more often (Mo et al. 2019, 19 projects) |
 | D2 | Effective Java 54; .NET Design Guidelines (an empty collection instead of null); Go Code Review Comments (In-Band Errors); Azure API Guidelines and AWS Well-Architected (idempotency) | 92% of catastrophic failures in five distributed systems are incorrect handling of an explicitly reported error (Yuan et al. 2014) |
 | D3 | Go Proverbs; Google Go Style (Interfaces); C++ Core Guidelines T.41; Rust API Guidelines C-GENERIC; .NET Design Guidelines | Interfaces that clients use in parts change more often (Romano & Pinzger 2011, 10 systems) |
-| D4 | .NET Architecture Guides (Single responsibility; ASP.NET Core feature organization); Android modularization (High cohesion and low coupling); Google Go Style (Package size); Go Blog: Package names | Studies are not checked yet |
+| D4 | .NET Architecture Guides (Separation of concerns; Single responsibility; ASP.NET Core feature organization); Android modularization (High cohesion and low coupling); Google Go Style (Package size); Go Blog: Package names | Studies are not checked yet |
 | D5 | Rust API Guidelines C-CUSTOM-TYPE; .NET Design Guidelines (Choosing Between Enum and Boolean Parameters); C++ Core Guidelines I.4. A bool for a setting of two states: Google Go Style (Variadic options) | Studies are not checked yet |
 | I1 | Microsoft .NET Architecture Guides (dependency inversion, persistence ignorance); Azure Architecture Center; AWS Prescriptive Guidance. Objection: Google Go Style advises against wrapping clients in your own interfaces | There are no comparative studies, so the rule is conditional |
 | I2 | C++ Core Guidelines SF.9; in Go cycles between packages are forbidden by the compiler | Components in cycles have twice as many failures (Zimmermann & Nagappan 2007, Windows Server 2003) |

@@ -114,13 +114,14 @@ class PostgresShipments:
 | `class Orders(Interface)` | интерфейс: только методы, без кода |
 | `class CashOnDelivery(PaymentMethod)` | класс реализует интерфейс |
 | `Order \| None` | значения может не быть |
+| `Callable[[bytes], None]` | функция, которая принимает байты и ничего не возвращает |
 | `self._status` | приватное поле |
 | `raise SomeError(...)` | бросить исключение; в языке без исключений - вернуть ошибку |
 | `try: ... finally: ...` | часть `finally` выполняется на любом пути, в том числе при ошибке; в Go это `defer`, в Rust и C++ - деструктор |
 | `# ...` над методом | документация метода |
 | `...` | код опущен |
 
-Короткий пример показывает только то, что относится к правилу: конструкторы, обработчики и остальной код опущены. Как всё собирается вместе, видно в [полном примере](#полный-пример-оплата-заказа). Пример стоит сразу после утверждения, которое он поясняет. Пример с пометкой "Плохо: лишнее" показывает правило, применённое там, где его условие не выполнено.
+Короткий пример показывает только то, что относится к правилу: конструкторы, обработчики и остальной код опущены, если правило не о них. Пример стоит сразу после утверждения, которое он поясняет. Пример с пометкой "Плохо: лишнее" показывает правило, применённое там, где его условие не выполнено.
 
 Типы магазина (`Order`, `Cart`, `Money` с методами `rub`, `plus`, `minus_percent`, `is_at_least` и другие) считаются уже определёнными. В языке без наследования часть C2 про наследников не нужна.
 
@@ -128,13 +129,10 @@ class PostgresShipments:
 
 | Условный тип | Что умеет |
 |---|---|
-| `HttpRequest`, `HttpResponse` | входящий запрос и ответ. `request.path_param(name)` - параметр пути, `request.json_string(name)` - строковое поле тела или `None`. `HttpResponse(status, body)` |
 | `HttpClient` | исходящие HTTP-запросы; `HttpClient(base_url, timeout_seconds)` ждёт ответа не дольше `timeout_seconds`. `post(path, body, headers)` возвращает `HttpResult` с полями `status` и `body` (разобранный JSON или `None`). Сбой сети или таймаут -> `NetworkError` |
 | `Database` | клиент Postgres. `fetch_one(sql, params)` возвращает строку как словарь "колонка -> значение" или `None`, `execute(sql, params)` выполняет запрос |
-| `RedisClient` | клиент Redis. `hgetall(key)` читает хеш целиком, `hset(key, field, value)` пишет одно поле |
-| `Router` | любой HTTP-сервер или фреймворк |
-| `Mock`, `expect_error` | мок из любой библиотеки моков; проверка, что функция бросает нужное исключение |
-| `copy_of(x)` | независимая копия объекта |
+| `RedisClient` | клиент Redis. `hgetall(key)` читает хеш целиком, `hset(key, field, value)` пишет одно поле, `publish(channel, payload)` отправляет байты в канал Pub/Sub |
+| `serialize(x)` | превращает объект в байты |
 | `env(name)`, `today()` | переменная окружения; текущая дата |
 | `open_file(path)` | открывает файл на запись: `write(text)`, `close()` |
 
@@ -144,7 +142,7 @@ class PostgresShipments:
 
 ### D1. Публичный API проще внутреннего устройства
 
-Функцию, класс или модуль выделяют, когда они что-то скрывают и их публичный API проще кода, который они заменяют. Длина кода сама по себе не повод делить, и обёртка, которая только передаёт вызов дальше, тоже. Всё приватно, если снаружи это не нужно.
+Функцию, класс или модуль выделяют, когда их имя передаёт самостоятельный смысл и они либо скрывают что-то за публичным API, который проще заменённого кода, либо дают одно место логике, общей для нескольких вызывающих. Длина кода сама по себе не повод делить. Обёртка, которая только передаёт вызов дальше, тоже не повод, если только она не выполняет контракт, нужный вызывающему, например интерфейс, который он объявил (I3). Всё приватно, если снаружи это не нужно.
 
 Функция, класс или модуль забирает сложность себе: вызывающий код делает один простой вызов, а всю работу выполняет внутреннее устройство.
 
@@ -167,29 +165,31 @@ class HttpAcquirer:
 receipt = acquirer.charge(order.total(), card_token, idempotency_key=order.id())
 ```
 
-Длина кода сама по себе не повод делить.
+Длина кода сама по себе не повод делить: читатель, который ходит по помощникам, чтобы собрать простую логику обратно, ничего не выигрывает.
 
 ```python
 # Плохо: чтобы понять одно правило, читают три функции
-def price(order: Order) -> Money:
-    if is_big(order):
-        return with_discount(order)
+def price(order: Order, big_order_from: Money, discount_percent: int) -> Money:
+    if is_big(order, big_order_from):
+        return with_discount(order, discount_percent)
     return order.total()
 
-def is_big(order: Order) -> bool:
-    return order.total().is_at_least(Money.rub(10000))
+def is_big(order: Order, big_order_from: Money) -> bool:
+    return order.total().is_at_least(big_order_from)
 
-def with_discount(order: Order) -> Money:
-    return order.total().minus_percent(10)
+def with_discount(order: Order, discount_percent: int) -> Money:
+    return order.total().minus_percent(discount_percent)
 ```
 
 ```python
-# Хорошо: правило целиком в одном месте
-def price_after_volume_discount(order: Order) -> Money:
-    if order.total().is_at_least(BIG_ORDER_FROM):
-        return order.total().minus_percent(BIG_ORDER_DISCOUNT_PERCENT)
+# Хорошо: правило целиком в одном месте; порог и процент приходят от владельца (S1)
+def price_after_volume_discount(order: Order, big_order_from: Money, discount_percent: int) -> Money:
+    if order.total().is_at_least(big_order_from):
+        return order.total().minus_percent(discount_percent)
     return order.total()
 ```
+
+Помощник оправдан, когда его имя говорит достаточно, чтобы читатель его не открывал, или когда им пользуются несколько мест: `ships_free` в S1 - и то и другое.
 
 Обёртка, которая ничего не скрывает, - тоже не повод: вызывающий узнаёт ещё одно имя, а кода у него меньше не становится.
 
@@ -205,6 +205,28 @@ order = order_service.get(order_id)
 ```python
 # Хорошо: вызывающий работает с Orders напрямую
 order = orders.get(order_id)
+```
+
+Тонкий класс оправдан, когда даёт вызывающему нужный ему контракт, например интерфейс, который вызывающий объявил сам (I3), и прячет за ним внешнюю систему.
+
+```python
+# Плохо: весь класс - один переданный дальше вызов; канал и байты по-прежнему выбирает вызывающий
+class RedisPubSubBus:
+    def publish(self, channel: str, payload: bytes) -> None:
+        self._redis_client.publish(channel, payload)
+```
+
+```python
+# Хорошо: тонкий, но выполняет интерфейс, объявленный каталогом, и прячет канал и формат
+# catalog/prices.py
+class PriceEvents(Interface):  # в тестах у него есть фейк (N2)
+    def price_changed(self, sku: str, price: Money) -> None: ...
+
+# catalog/redis_price_events.py
+class RedisPriceEvents(PriceEvents):
+    def price_changed(self, sku: str, price: Money) -> None:
+        payload = serialize(PriceChanged(sku, price))
+        self._redis_client.publish("price_changed", payload)
 ```
 
 То, что вызывающему не нужно, остаётся приватным: всё публичное кто-нибудь начинает вызывать, и тогда его уже нельзя свободно менять.
@@ -294,7 +316,7 @@ def revenue(orders: PaidOrders, start: date, end: date) -> Money: ...
 
 ### D4. Что меняется вместе, лежит вместе
 
-Код, который меняется по одной причине, лежит в одном модуле, а код, который меняется по разным причинам, - отдельно. Модуль режут вокруг знания, которое он скрывает, например части предметной области или внешней системы, а не вокруг вида кода, например всех интерфейсов, всех моделей или всех помощников.
+Код, который меняется по одной причине, лежит в одном модуле, а код, который меняется по разным причинам, - отдельно. Модуль режут вокруг знания, которое он скрывает, например части предметной области или внешней системы, а не вокруг вида кода, например всех интерфейсов, всех моделей или всех помощников. Модуль содержит только своё знание, и не только в коде: его имена, типы, настройки, ошибки, логи и метрики, комментарии, документация, зависимости и тесты не говорят о том, что делает код, который им пользуется, например какие бизнес-события он обрабатывает или какое состояние меняет, если этого не требует собственная работа модуля.
 
 Изменение одного бизнес-правила должно затрагивать один модуль. Когда модули нарезаны по виду кода, каждое правило размазано по всем.
 
@@ -314,7 +336,52 @@ shop/
   cart/        cart.py
 ```
 
-Адаптер тоже нарезан по знанию: он скрывает одну внешнюю систему (I1). Поэтому разделение бизнес-логики и адаптеров в [полном примере](#полный-пример-оплата-заказа) следует этому правилу, и адаптер лежит внутри пакета своей области.
+Адаптер тоже нарезан по знанию: он скрывает одну внешнюю систему (I1) и лежит внутри пакета своей области, как `orders/postgres.py` выше.
+
+Знание утекает не только через код. Компонент, который знает, зачем он нужен одному из пользователей, меняется вместе с этим пользователем, а все остальные пользователи читают о чужой работе.
+
+```python
+# Плохо: транспорт знает, что Checkout делает с сообщением
+class RedisPubSubBus:
+    def __init__(self, redis_client: RedisClient, cart_totals: CartTotals) -> None:
+        self._redis_client = redis_client
+        self._cart_totals = cart_totals
+
+    # Доставляет сообщения канала в on_message.
+    # На "price_changed" Checkout сбрасывает закешированные суммы корзин.
+    def subscribe(self, channel: str, on_message: Callable[[bytes], None]) -> None:
+        ...
+        if channel == "price_changed":
+            self._cart_totals.invalidate_all()
+```
+
+```python
+# Хорошо: шина знает только Redis Pub/Sub; что значит сообщение, знает тот, кто подписался
+class RedisPubSubBus:
+    # Вызывает on_message для каждого сообщения, опубликованного в канал после этого вызова, в порядке публикации.
+    # Сообщение, опубликованное, пока никто не подписан, теряется: Redis Pub/Sub сообщения не хранит.
+    def subscribe(self, channel: str, on_message: Callable[[bytes], None]) -> None: ...
+
+# main.py: точка входа связывает шину с тем, кому она нужна
+bus.subscribe("price_changed", cart_totals.on_price_changed)
+```
+
+Та же утечка проходит через всё, что содержит компонент:
+
+| Где | Утечка: компонент знает своего пользователя | Своё знание |
+|---|---|---|
+| Имена | `publish_price_change_for_checkout()` | `publish(channel, payload)` |
+| Типы и данные | `subscribe` отдаёт `CartTotalsUpdate` | отдаёт байты, а разбирает их подписчик (T1) |
+| Настройки | `RedisPubSubBus(cart_cache_ttl_seconds=...)` | только то, чем пользуется сам транспорт, например клиент Redis |
+| Ошибки | шина бросает `CartTotalsStale` | шина бросает `BusUnavailable`; что это значит для корзины, решает Checkout |
+| Логи и метрики | шина пишет в лог "суммы корзин сброшены" | шина считает доставленные сообщения; своё действие в лог пишет Checkout |
+| Комментарии и документация | "на это сообщение Checkout сбрасывает кеш" | что шина гарантирует и чего нет: порядок, потеря без подписчиков (C1) |
+| Зависимости и ресурсы | шина импортирует `checkout` или держит его кеш | шина держит только свой клиент Redis; подписку закрывает тот, кто её открыл (S4) |
+| Тесты и примеры | тест шины проверяет, что кеш корзин пуст | тест шины проверяет, что опубликованное сообщение доходит до подписчика |
+
+Документация системы, в отличие от документации одного компонента, описывает, как компоненты работают вместе: "на `price_changed` Checkout пересчитывает суммы корзин" - место в архитектурных заметках или у Checkout.
+
+> **Пример:** сценарий знает интерфейсы своих адаптеров, потому что выполнить операцию - его собственная работа; адаптеры о сценарии не знают (I3).
 
 ### D5. Поведение выбирают перечислением, а не bool
 
@@ -383,14 +450,15 @@ def add_to_cart(redis: RedisClient, customer_id: str, sku: str, quantity: int) -
 ```
 
 ```python
-# Хорошо: правило живёт в Cart, Redis знает только адаптер
+# Хорошо: правило живёт в Cart, его лимит - настройка Shopping (S1), Redis знает только адаптер
 class Shopping:
-    def __init__(self, carts: RedisCarts) -> None:
+    def __init__(self, carts: RedisCarts, max_cart_items: int = 20) -> None:
         self._carts = carts
+        self._max_cart_items = max_cart_items
 
     def add_to_cart(self, customer_id: str, sku: str, quantity: int) -> None:
         cart = self._carts.get(customer_id)
-        cart.add(sku, quantity)  # бросает CartFull, если позиций уже 20
+        cart.add(sku, quantity, self._max_cart_items)  # бросает CartFull, если корзина уже полна
         self._carts.save(cart)
 
 class RedisCarts:  # адаптер: ключи, команды и формат Redis - только здесь
@@ -492,13 +560,13 @@ class PostgresOrders(Orders): ...
 # Плохо: каждый адаптер фиксирует сам; если запись заказа упала, товар остаётся в резерве
 class PostgresStock:
     def reserve_all(self, lines: list[OrderLine]) -> None:
-        self._db.execute("UPDATE stock SET reserved = reserved + $1 WHERE sku = $2", ...)
-        self._db.commit()
+        self._database.execute("UPDATE stock SET reserved = reserved + $1 WHERE sku = $2", ...)
+        self._database.commit()
 
 class PostgresOrders:
     def save(self, order: Order) -> None:
-        self._db.execute("INSERT INTO orders ...", ...)
-        self._db.commit()
+        self._database.execute("INSERT INTO orders ...", ...)
+        self._database.commit()
 ```
 
 ```python
@@ -524,7 +592,7 @@ class Checkout:
 
 ### S1. У каждого знания один владелец
 
-Решение - всё, что могло быть другим, например бизнес-правило, формат, порог, алгоритм, выбор поставщика. Каждое решение записано в одном месте. Код, который выглядит похоже, но меняется по разным причинам, - это два решения, и их не объединяют.
+Решение - всё, что могло быть другим, например бизнес-правило, формат, порог, алгоритм, выбор поставщика. Каждое решение записано в одном месте. Код, который выглядит похоже, но меняется по разным причинам, - это два решения, и их не объединяют. Факт, который не может быть другим, например число секунд в минуте, - константа. Значение политики, например лимит, порог или число повторов, принадлежит компоненту, который его применяет: компонент получает его при создании или в вызове, со значением по умолчанию, где оно осмысленно, и не читает его из глобальной константы.
 
 Такое решение - это знание. Код делят по знаниям, а не по шагам выполнения; одно место - это функция, класс или модуль, а знания, которые меняются вместе, лежат вместе.
 
@@ -541,19 +609,25 @@ free_shipping = cart.total().is_at_least(Money.rub(5000))
 ```
 
 ```python
-# Хорошо: знание принадлежит shipping/tariff.py
-FREE_SHIPPING_FROM = Money.rub(5000)
+# Хорошо: знание принадлежит shipping/tariff.py; суммы - настройки тарифа
+class ShippingTariff:
+    def __init__(self, free_shipping_from: Money, shipping_cost: Money) -> None:
+        self._free_shipping_from = free_shipping_from
+        self._shipping_cost = shipping_cost
 
-def ships_free(order_total: Money) -> bool:
-    return order_total.is_at_least(FREE_SHIPPING_FROM)
+    def ships_free(self, order_total: Money) -> bool:
+        return order_total.is_at_least(self._free_shipping_from)
 
-def shipping_cost(order_total: Money) -> Money:
-    if ships_free(order_total):
-        return Money.rub(0)
-    return Money.rub(300)
+    def cost(self, order_total: Money) -> Money:
+        if self.ships_free(order_total):
+            return Money.rub(0)
+        return self._shipping_cost
 
 # http/cart_handler.py
-free_shipping = ships_free(cart.total())
+free_shipping = tariff.ships_free(cart.total())
+
+# main.py
+tariff = ShippingTariff(settings.free_shipping_from, settings.shipping_cost)
 ```
 
 Похожий код, который меняется по разным причинам, - это два знания, и их не объединяют.
@@ -564,9 +638,39 @@ MAX_ITEMS = 20  # и позиций в корзине, и строк на стр
 ```
 
 ```python
-# Хорошо: лимит корзины меняет бизнес, размер страницы - дизайн отчёта
-MAX_CART_ITEMS = 20
-REPORT_PAGE_SIZE = 20
+# Хорошо: лимит корзины меняет бизнес, размер страницы - дизайн отчёта; у каждого свой владелец
+class Shopping:
+    def __init__(self, carts: RedisCarts, max_cart_items: int = 20) -> None: ...
+
+class SalesReport:
+    def __init__(self, orders: PaidOrders, page_size: int = 20) -> None: ...
+```
+
+Факт - константа. Значение политики передают компоненту, который его применяет: тогда оно меняется в настройках, а не в коде, и тест даёт ему нужное значение.
+
+```python
+# Плохо: политика зашита в глобальную константу, и очереди отправки нельзя дать другое значение
+MAX_RETRY_ATTEMPTS = 3
+
+class Outbox:
+    def retry_later(self, order_id: str) -> None: ...  # сдаётся после MAX_RETRY_ATTEMPTS
+```
+
+```python
+# Хорошо: факт - константа; политика принадлежит очереди отправки, со значением по умолчанию, которое имеет смысл
+SECONDS_PER_MINUTE = 60
+
+class Outbox:
+    def __init__(self, max_retry_attempts: int = 3) -> None:
+        self._max_retry_attempts = max_retry_attempts
+```
+
+Параметр - для значения политики, а не для каждого числа: факт и число внутри алгоритма остаются в коде, и конфигурацию для них не строят (N1).
+
+```python
+# Плохо: лишнее - факт, который не может измениться, стал настройкой
+class Outbox:
+    def __init__(self, max_retry_attempts: int = 3, seconds_per_minute: int = 60) -> None: ...
 ```
 
 ### S2. Инвариант меняет только владелец
@@ -649,18 +753,18 @@ def export(orders: list[Order], path: str) -> None:
 Это S2 для группы объектов: если часть можно изменить в обход корня, корень больше не может держать правило.
 
 ```python
-# Плохо: ограничение "в заказе не больше 100 единиц" обходят через строку
+# Плохо: ограничение на число единиц в заказе обходят через строку
 line = order.lines()[0]
 line.quantity = 500
 orders.save(order)
 ```
 
 ```python
-# Хорошо: строка меняется только через заказ, и заказ проверяет ограничение
+# Хорошо: строка меняется только через заказ, и заказ проверяет ограничение, которое даёт ему сценарий (S1)
 class Order:
-    def change_quantity(self, sku: str, quantity: int) -> None:
-        if self._units_without(sku) + quantity > MAX_UNITS_PER_ORDER:
-            raise OrderTooLarge(self._id, MAX_UNITS_PER_ORDER)
+    def change_quantity(self, sku: str, quantity: int, max_units_per_order: int) -> None:
+        if self._units_without(sku) + quantity > max_units_per_order:
+            raise OrderTooLarge(self._id, max_units_per_order)
         self._line(sku).quantity = quantity
 ```
 
@@ -707,7 +811,7 @@ class Delivery:
 class PostalCode:  # создан - значит корректен; после создания не меняется
     def __init__(self, value: str) -> None:
         if len(value) != 6 or not value.isdigit():
-            raise InvalidAddress("индекс должен состоять из 6 цифр: " + value)
+            raise InvalidAddress(value)
         self.value = value
 
 class Delivery:
@@ -757,7 +861,7 @@ class CourierApiShipping:
     # Сбой связи или недоступность курьера -> ShippingUnavailable.
     def ship(self, parcel: Parcel) -> str:
         try:
-            result = self._http.post("/v2/shipments", parcel_to_json(parcel), headers={})
+            result = self._http_client.post("/v2/shipments", parcel_to_json(parcel), headers={})
         except NetworkError as error:
             raise ShippingUnavailable(error)
         if result.status >= 500:
@@ -916,8 +1020,9 @@ class DefaultDiscountPolicy(DiscountPolicy):  # другой нет и не пл
 ```
 
 ```python
-# Хорошо: обычная функция, её вызывают напрямую
-def price_after_loyalty_discount(order: Order, customer: Customer) -> Money: ...
+# Хорошо: обычный класс, его вызывают напрямую
+class LoyaltyDiscount:
+    def price(self, order: Order, customer: Customer) -> Money: ...
 ```
 
 ```python
@@ -936,7 +1041,7 @@ class InMemoryOrders(Orders): ...
 
 ### C1. Контракт записан в публичном API
 
-В документации публичного метода пишут то, что вызывающий код должен знать и не может прочитать из имени и типов, например особый случай, единицу, ошибку, порядок вызовов, обязанность освободить ресурс. Если имя и типы говорят всё, не пишут ничего.
+В документации публичного метода пишут то, что вызывающий код должен знать и не может прочитать из имени и типов, например особый случай, единицу, ошибку, порядок вызовов, обязанность освободить ресурс. Если имя и типы говорят всё, не пишут ничего. Документируют собственный контракт компонента, а не то, что делает код, который им пользуется: как компоненты работают вместе, пишут в документации системы или того кода, который ими пользуется.
 
 ```python
 # Плохо: что будет при нехватке и как снять резерв - неизвестно
@@ -956,6 +1061,8 @@ def reserve(self, sku: str, quantity: int) -> bool: ...
 # Возвращает заказ по его id или None, если такого заказа нет.
 def get(self, order_id: str) -> Order | None: ...
 ```
+
+> **Пример:** документация `RedisPubSubBus` в D4 говорит, что гарантирует транспорт; зачем Checkout подписан на `price_changed`, пишут у Checkout или в архитектуре системы.
 
 ### C2. Каждая реализация выполняет весь контракт
 
@@ -1028,7 +1135,7 @@ def test_postgres_orders_keep_the_contract() -> None:  # медленный: н�
 
 ### E1. Имя говорит, что это и зачем
 
-Имя называет смысл в предметной области, а не тип и не внутреннее устройство. У одного понятия одно слово, взятое из стандарта предметной области, если он есть. Величина несёт единицу. Число или строка, за которыми стоит решение, получают имя; те, что объясняют себя сами, - нет.
+Имя называет смысл в предметной области, а не тип и не внутреннее устройство. У одного понятия одно слово, взятое из стандарта предметной области, если он есть. Величина несёт единицу. Число или строка, за которыми стоит решение, получают имя; те, что объясняют себя сами, - нет. Значение, которое передают дальше без изменения смысла, сохраняет имя, например параметр, сохранённый в поле; новое имя отмечает новый смысл или представление, например `payload = serialize(message)`.
 
 ```python
 # Плохо
@@ -1040,14 +1147,16 @@ def calc(o: Order, c: Customer) -> Money:
 ```
 
 ```python
-# Хорошо
-GOLD_LEVEL = 3
-GOLD_DISCOUNT_PERCENT = 5
+# Хорошо: уровень и процент - именованные настройки скидки (S1)
+class LoyaltyDiscount:
+    def __init__(self, gold_level: int, gold_discount_percent: int) -> None:
+        self._gold_level = gold_level
+        self._gold_discount_percent = gold_discount_percent
 
-def price_after_loyalty_discount(order: Order, customer: Customer) -> Money:
-    if customer.loyalty_level() >= GOLD_LEVEL:
-        return order.total().minus_percent(GOLD_DISCOUNT_PERCENT)
-    return order.total()
+    def price(self, order: Order, customer: Customer) -> Money:
+        if customer.loyalty_level() >= self._gold_level:
+            return order.total().minus_percent(self._gold_discount_percent)
+        return order.total()
 ```
 
 ```python
@@ -1072,355 +1181,48 @@ def notify_customer(customer_id: str, text: str) -> None: ...
 def hold(sku: str, hold_minutes: int) -> None: ...
 ```
 
+Значение сохраняет имя на своём пути через код: новое имя заставляет читателя проверять, не новая ли это вещь.
+
+```python
+# Плохо: то же значение на шаге получает новое имя
+class RedisPubSubBus:
+    def __init__(self, redis_client: RedisClient) -> None:
+        self._redis = redis_client
+
+value_type = get_return_type(function)
+```
+
+```python
+# Хорошо: имя идёт за значением и меняется вместе с его представлением
+class RedisPubSubBus:
+    def __init__(self, redis_client: RedisClient) -> None:
+        self._redis_client = redis_client
+
+return_type = get_return_type(function)
+payload = serialize(message)  # сообщение стало байтами, поэтому имя сменилось
+```
+
+```python
+# Плохо: лишнее - представление сменилось, а имя нет, и байты выдают себя за сообщение
+message = serialize(message)
+```
+
 ### E2. Комментарий объясняет только "почему"
 
 Комментарий объясняет причину, которую код показать не может. Код он не пересказывает.
 
 ```python
 # Плохо
-# резерв 30 минут
-RESERVATION_TTL_SECONDS = 30 * 60
+class Reservations:
+    # резерв 30 минут
+    def __init__(self, hold_minutes: int = 30) -> None: ...
 ```
 
 ```python
 # Хорошо
-# Банк держит холд по карте 30 минут: дольше товар держать бессмысленно.
-RESERVATION_TTL_SECONDS = 30 * 60
-```
-
----
-
-## Полный пример: оплата заказа
-
-Маленький, но целый сценарий: `POST /orders/{order_id}/pay` с телом `{"card_token": "..."}`. Заказ лежит в Postgres, деньги списывает внешний API эквайринга.
-
-```
-shop/
-  payments/           # [I2] о заказах не знает
-    receipt.py        # Receipt и ошибки оплаты (доменные типы)
-    http_acquirer.py  # HttpAcquirer (адаптер)
-  orders/             # [I2] знает payments, обратной зависимости нет
-    order.py          # Order (сущность) и его инвариант
-    payment.py        # OrderPayment (сценарий) и интерфейсы, которые ему нужны
-    postgres.py       # PostgresOrders (адаптер)
-  http/
-    pay_handler.py    # обработчик
-  main.py             # точка входа
-tests/
-  test_order_payment.py
-```
-
-### Путь запроса
-
-```
-Обозначения
-  (Имя)     внешний мир: клиент, база, внешний API
-  [Имя]     граница системы: обработчик или адаптер
-  {Имя}     бизнес-логика: сценарий
-  <Имя>     доменный тип: сущность или объект-значение
-  !Имя      наше исключение
-  -N->      шаг N: вызов
-  <---      результат шага
-  .....     что пошло не так -> что поднимается -> ответ клиенту (его выбирает обработчик)
-
-Чужие ошибки (HTTP 402, сбой сети) написаны словами:
-дальше адаптера они не уходят, вместо них поднимается !НашеИсключение.
-
-==============================================================================
-
-(Клиент)                                                        внешний мир
-   |  POST /orders/o-1/pay   {"card_token": "tok_123"}
-   v
-[PayOrderHandler]                                               обработчик
-   |  JSON -> order_id = "o-1", card_token = "tok_123"
-   |  нет card_token ........................ -> 400
-   v
-{OrderPayment}.pay("o-1", "tok_123")                            сценарий
-   |
-   |-1-> [PostgresOrders].get("o-1")                            адаптер
-   |       --SELECT--> (Postgres)
-   |<---- <Order o-1, 990 RUB, NEW>           строка таблицы -> Order
-   |       нет строки -> None ............... !OrderNotFound -> 404
-   |       уже PAID ......................... заказ как есть -> 200
-   |
-   |-2-> <Order>.ensure_payable()                               сущность
-   |       статус не NEW .................... !OrderNotPayable -> 409
-   |
-   |-3-> [HttpAcquirer].charge(<990 RUB>, "tok_123", key="o-1") адаптер
-   |       --POST /v1/charges--> (Эквайринг)
-   |<---- <Receipt pay_77, 990 RUB>           JSON ответа -> Receipt
-   |       HTTP 402 ......................... !PaymentDeclined -> 402
-   |       сеть, таймаут, 5xx ............... !PaymentUnavailable -> 503
-   |       любой другой ответ ............... !AcquirerProtocolError -> 500
-   |
-   |-4-> <Order>.mark_paid(<Receipt>)                           сущность
-   |       NEW -> PAID
-   |
-   |-5-> [PostgresOrders].save(<Order>)                         адаптер
-   |       --UPDATE--> (Postgres)
-   |       сбой Postgres .................... ошибка как есть -> 500
-   v
-[PayOrderHandler]                                               обработчик
-   |  <Order> -> JSON
-   v
-(Клиент)  200 {"order_id": "o-1", "status": "paid"}             внешний мир
-```
-
-### Кто от кого зависит
-
-Стрелка - "импортирует". Доменные типы не импортируют ничего, кроме друг друга; клиенты базы и HTTP (`Database`, `HttpClient`) импортируют только адаптеры и `main.py`. В Python и Go адаптер соответствует интерфейсу, не импортируя его; в Java, C# или Rust он называет интерфейс явно, и этот импорт тоже направлен внутрь.
-
-```
-[PayOrderHandler] -------> {OrderPayment} -------> <Order>, <Receipt>
- http/pay_handler           orders/payment          orders/order, payments/receipt
-                                  ^                        ^
-                                  | реализуют              |
-                                  | интерфейсы Orders      |
-                                  | и Acquirer             |
-[PostgresOrders], [HttpAcquirer] -+------------------------+
- orders/postgres, payments/http_acquirer
-
-main.py -------> всё: создаёт адаптеры и передаёт их в сценарий
-```
-
-### Код
-
-Метка вида `# [S2]` показывает место, где в коде видно правило. Это пометки для читателя документа: в рабочем коде их нет.
-
-**payments/receipt.py** - доменные типы оплаты. Их импортирует сценарий, поэтому здесь нет ничего из инфраструктуры.
-
-```python
-class Receipt:  # [S3] объект-значение: после создания не меняется
-    def __init__(self, payment_id: str, amount: Money) -> None:
-        self.payment_id = payment_id
-        self.amount = amount
-
-# Банк отказал. Повтор с той же картой не поможет.
-class PaymentDeclined(Exception): ...
-
-# Эквайринг недоступен. Можно повторить позже.
-class PaymentUnavailable(Exception): ...
-```
-
-**payments/http_acquirer.py** - адаптер к эквайрингу. Только он знает URL, поля запроса и коды ответов.
-
-```python
-# Наш запрос неверен или эквайринг изменил API. Это баг: его никто не ловит.
-class AcquirerProtocolError(Exception): ...
-
-class HttpAcquirer:
-    def __init__(self, http: HttpClient) -> None:
-        self._http = http
-
-    # [D1] один вызов прячет весь протокол эквайринга
-    # [C1] контракт записан над методом:
-    # Списывает сумму целиком или не списывает ничего.
-    # Повторный вызов с тем же idempotency_key не списывает второй раз.
-    # Отказ банка -> PaymentDeclined. Сбой связи или сервиса -> PaymentUnavailable.
-    def charge(self, amount: Money, card_token: str, idempotency_key: str) -> Receipt:
-        try:
-            result = self._http.post(
-                "/v1/charges",
-                {"amount": str(amount.amount), "currency": amount.currency, "card": card_token},
-                headers={"Idempotency-Key": idempotency_key},
-            )
-        except NetworkError as error:
-            raise PaymentUnavailable(error)  # [T2] чужая ошибка -> наша
-        if result.status == 402:
-            raise PaymentDeclined()
-        if result.status >= 500:
-            raise PaymentUnavailable()
-        if result.status != 200 or result.body is None or "id" not in result.body:
-            raise AcquirerProtocolError(result.status)  # [A2] наш баг или изменённый API: уходит выше как есть
-        return Receipt(result.body["id"], amount)  # [T1] чужой JSON -> наш Receipt
-```
-
-**orders/order.py** - сущность. Заказ сам следит, что оплатить можно только новый заказ.
-
-```python
-class OrderStatus(Enum):
-    NEW = "new"
-    PAID = "paid"
-    CANCELLED = "cancelled"
-
-class OrderNotFound(Exception): ...
-
-# Заказ уже оплачен или отменён.
-class OrderNotPayable(Exception): ...
-
-class Order:
-    def __init__(self, order_id: str, total: Money, status: OrderStatus, payment_id: str | None) -> None:
-        self._id = order_id
-        self._total = total
-        self._status = status
-        self._payment_id = payment_id
-
-    def id(self) -> str:
-        return self._id
-
-    def total(self) -> Money:
-        return self._total
-
-    def status(self) -> OrderStatus:
-        return self._status
-
-    def payment_id(self) -> str | None:
-        return self._payment_id
-
-    # [S2] правило "оплатить можно только новый заказ" живёт только здесь
-    def ensure_payable(self) -> None:
-        if self._status != OrderStatus.NEW:
-            raise OrderNotPayable(self._id)
-
-    def mark_paid(self, receipt: Receipt) -> None:
-        self.ensure_payable()
-        self._status = OrderStatus.PAID
-        self._payment_id = receipt.payment_id
-```
-
-**orders/payment.py** - сценарий. Не знает ни SQL, ни HTTP. Интерфейсы есть, потому что у каждого по две реализации: настоящая и фейк для тестов.
-
-```python
-class Orders(Interface):  # [N2] интерфейс есть, потому что есть вторая реализация - фейк
-    def get(self, order_id: str) -> Order | None: ...
-    def save(self, order: Order) -> None: ...
-
-class Acquirer(Interface):  # [I3] объявлен сценарием, который им пользуется; [D3] только то, чем он пользуется
-    def charge(self, amount: Money, card_token: str, idempotency_key: str) -> Receipt: ...
-
-class OrderPayment:
-    def __init__(self, orders: Orders, acquirer: Acquirer) -> None:  # [I1] адаптеры приходят снаружи
-        self._orders = orders
-        self._acquirer = acquirer
-
-    # Оплачивает заказ картой.
-    # Уже оплаченный заказ возвращается как есть, без повторного списания.
-    # Ошибки: OrderNotFound, OrderNotPayable, PaymentDeclined, PaymentUnavailable.
-    def pay(self, order_id: str, card_token: str) -> Order:
-        order = self._orders.get(order_id)
-        if order is None:
-            raise OrderNotFound(order_id)
-        if order.status() == OrderStatus.PAID:
-            return order  # [D2] повтор уже выполненного запроса - успех, а не ошибка
-        order.ensure_payable()
-        # [E2] Ключ - id заказа: повтор после сбоя записи не спишет деньги дважды.
-        receipt = self._acquirer.charge(order.total(), card_token, idempotency_key=order.id())
-        order.mark_paid(receipt)
-        self._orders.save(order)
-        return order
-```
-
-**orders/postgres.py** - адаптер к Postgres. Только он знает схему таблицы и SQL.
-
-```python
-class PostgresOrders:
-    def __init__(self, db: Database) -> None:
-        self._db = db
-
-    def get(self, order_id: str) -> Order | None:
-        row = self._db.fetch_one(
-            "SELECT id, total_amount, currency, status, payment_id FROM orders WHERE id = $1",
-            [order_id],
-        )
-        if row is None:
-            return None
-        # [T1] строка таблицы -> Order
-        return Order(
-            row["id"],
-            Money(row["total_amount"], row["currency"]),
-            OrderStatus(row["status"]),
-            row["payment_id"],
-        )
-
-    def save(self, order: Order) -> None:
-        # [A2] сбой базы здесь не ловят: он дойдёт до верхнего обработчика
-        self._db.execute(
-            "UPDATE orders SET status = $1, payment_id = $2 WHERE id = $3",
-            [order.status().value, order.payment_id(), order.id()],
-        )
-```
-
-**http/pay_handler.py** - обработчик. Разбирает запрос, вызывает бизнес-логику, переводит её ошибки в HTTP-статусы. Сам ничего не решает.
-
-```python
-# POST /orders/{order_id}/pay  {"card_token": "..."}
-class PayOrderHandler:
-    def __init__(self, payment: OrderPayment) -> None:
-        self._payment = payment
-
-    def handle(self, request: HttpRequest) -> HttpResponse:
-        card_token = request.json_string("card_token")  # [T1] ввод разбирается на границе
-        if card_token is None:
-            return HttpResponse(400, {"error": "нужен card_token"})
-        try:
-            order = self._payment.pay(request.path_param("order_id"), card_token)
-        except OrderNotFound:  # [T2] наши ошибки -> HTTP-статусы, только здесь
-            return HttpResponse(404, {"error": "заказ не найден"})
-        except OrderNotPayable:
-            return HttpResponse(409, {"error": "заказ уже оплачен или отменён"})
-        except PaymentDeclined:
-            return HttpResponse(402, {"error": "банк отклонил оплату"})
-        except PaymentUnavailable:
-            return HttpResponse(503, {"error": "оплата временно недоступна, повторите позже"})
-        return HttpResponse(200, {"order_id": order.id(), "status": order.status().value})
-```
-
-**main.py** - точка входа. Единственное место, где создаются адаптеры и всё связывается. `Router` - условный: здесь подключается любой HTTP-сервер или фреймворк.
-
-```python
-# [I1] единственное место, где создаются адаптеры
-db = Database(env("DATABASE_URL"))
-acquirer = HttpAcquirer(HttpClient(base_url=env("ACQUIRER_URL"), timeout_seconds=10))
-payment = OrderPayment(PostgresOrders(db), acquirer)
-
-router = Router()
-router.post("/orders/{order_id}/pay", PayOrderHandler(payment).handle)
-router.serve(port=8080)
-```
-
-**tests/test_order_payment.py** - тесты бизнес-логики на фейках, без базы и сети.
-
-```python
-class InMemoryOrders:  # [N2] фейк: рабочая реализация в памяти, а не мок
-    def __init__(self) -> None:
-        self._orders = {}  # id заказа -> Order
-
-    def get(self, order_id: str) -> Order | None:
-        return copy_of(self._orders.get(order_id))
-
-    def save(self, order: Order) -> None:
-        # Копия, как в настоящей базе: изменение без save() не должно быть видно.
-        self._orders[order.id()] = copy_of(order)
-
-class ApprovingAcquirer:
-    def charge(self, amount: Money, card_token: str, idempotency_key: str) -> Receipt:
-        return Receipt("pay-1", amount)
-
-class DecliningAcquirer:  # [C2] фейк не выходит за контракт: бросает только PaymentDeclined
-    def charge(self, amount: Money, card_token: str, idempotency_key: str) -> Receipt:
-        raise PaymentDeclined()
-
-def orders_with_new_order() -> InMemoryOrders:
-    orders = InMemoryOrders()
-    orders.save(Order("o-1", Money.rub(990), OrderStatus.NEW, payment_id=None))
-    return orders
-
-def test_paid_order_becomes_paid() -> None:
-    orders = orders_with_new_order()
-    OrderPayment(orders, ApprovingAcquirer()).pay("o-1", "card-token")
-    assert orders.get("o-1").status() == OrderStatus.PAID
-
-def test_declined_payment_keeps_order_new() -> None:
-    orders = orders_with_new_order()
-    payment = OrderPayment(orders, DecliningAcquirer())
-    expect_error(PaymentDeclined, lambda: payment.pay("o-1", "card-token"))
-    assert orders.get("o-1").status() == OrderStatus.NEW
-
-def test_repeated_payment_does_not_charge_again() -> None:
-    orders = orders_with_new_order()
-    OrderPayment(orders, ApprovingAcquirer()).pay("o-1", "card-token")
-    order = OrderPayment(orders, DecliningAcquirer()).pay("o-1", "card-token")
-    assert order.status() == OrderStatus.PAID
+class Reservations:
+    # Банк держит холд по карте 30 минут: дольше товар держать бессмысленно.
+    def __init__(self, hold_minutes: int = 30) -> None: ...
 ```
 
 ---
@@ -1437,7 +1239,7 @@ def test_repeated_payment_does_not_charge_again() -> None:
 | D1 | C++ Core Guidelines C.3, C.9; Effective Java 15; Rust API Guidelines C-STRUCT-PRIVATE; PEP 8; .NET Design Guidelines | Файлы с нестабильным интерфейсом заметно чаще содержат ошибки и чаще меняются (Mo et al. 2019, 19 проектов) |
 | D2 | Effective Java 54; .NET Design Guidelines (пустая коллекция вместо null); Go Code Review Comments (In-Band Errors); Azure API Guidelines и AWS Well-Architected (идемпотентность) | 92% катастрофических сбоев в пяти распределённых системах - неверная обработка явно сообщённой ошибки (Yuan et al. 2014) |
 | D3 | Go Proverbs; Google Go Style (Interfaces); C++ Core Guidelines T.41; Rust API Guidelines C-GENERIC; .NET Design Guidelines | Интерфейсы, которыми клиенты пользуются по частям, меняются чаще (Romano & Pinzger 2011, 10 систем) |
-| D4 | .NET Architecture Guides (Single responsibility; организация по фичам в ASP.NET Core); Android modularization (High cohesion and low coupling); Google Go Style (Package size); Go Blog: Package names | Исследования ещё не проверены |
+| D4 | .NET Architecture Guides (Separation of concerns; Single responsibility; организация по фичам в ASP.NET Core); Android modularization (High cohesion and low coupling); Google Go Style (Package size); Go Blog: Package names | Исследования ещё не проверены |
 | D5 | Rust API Guidelines C-CUSTOM-TYPE; .NET Design Guidelines (Choosing Between Enum and Boolean Parameters); C++ Core Guidelines I.4. Bool для настройки с двумя состояниями: Google Go Style (Variadic options) | Исследования ещё не проверены |
 | I1 | Microsoft .NET Architecture Guides (dependency inversion, persistence ignorance); Azure Architecture Center; AWS Prescriptive Guidance. Возражение: Google Go Style не советует оборачивать клиентов в свои интерфейсы | Сравнительных исследований нет, поэтому правило условное |
 | I2 | C++ Core Guidelines SF.9; в Go циклы между пакетами запрещены компилятором | У компонентов в циклах вдвое больше отказов (Zimmermann & Nagappan 2007, Windows Server 2003) |

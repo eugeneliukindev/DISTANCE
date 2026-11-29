@@ -48,10 +48,13 @@ then C and S, then I, D and E.
 
 ## D - public API
 
-- D1. Extract a function, class or module when it hides something and
-  its public API is simpler than the code it replaces. Length alone is
-  no reason to split, and neither is a wrapper that only passes the call
-  on. Everything is private unless code outside needs it.
+- D1. Extract a function, class or module when its name tells a meaning
+  of its own and it either hides something behind a public API simpler
+  than the code it replaces or gives one place to logic that several
+  callers share. Length alone is no reason to split. Neither is a
+  wrapper that only passes the call on, unless it fulfills a contract
+  its caller needs, such as an interface the caller declared (I3).
+  Everything is private unless code outside needs it.
 - D2. Shape the contract so the caller has nothing to handle separately:
   when the goal of the call is already reached, that is success. A
   situation the caller must react to, such as a refusal or a shortage,
@@ -63,7 +66,12 @@ then C and S, then I, D and E.
   that changes for different reasons lives apart. Cut a module around
   the knowledge it hides, such as an area of the domain or an external
   system, not around the kind of code, such as all the interfaces, all
-  the models or all the helpers.
+  the models or all the helpers. A module holds only its own knowledge,
+  and not only in its code: its names, types, settings, errors, logs and
+  metrics, comments, documentation, dependencies and tests do not tell
+  what the code that uses it does, such as which business events it
+  handles or which state it changes, unless the module's own job needs
+  that.
 - D5. A parameter that chooses between behaviors is an enum with names
   from the domain, not a bool. A bool stays where the value is a setting
   that truly has two states, such as on and off.
@@ -96,7 +104,11 @@ then C and S, then I, D and E.
   business rule, a format, a threshold, an algorithm, a choice of
   provider. Every decision is written in one place. Code that looks
   alike but changes for different reasons is two decisions and stays
-  separate.
+  separate. A fact that could not be otherwise, such as the seconds in a
+  minute, is a constant. A value of policy, such as a limit, a threshold
+  or a number of retries, belongs to the component that applies it: the
+  component takes it when it is created or with the call, with a default
+  where one makes sense, and does not read it from a global constant.
 - S2. An invariant is a condition that state must always meet. State
   with an invariant is changed only by its owner's method, and the
   owner checks the transition; a change that fails leaves the state as
@@ -158,7 +170,10 @@ then C and S, then I, D and E.
 - C1. In the documentation of a public method, write what a caller must
   know and cannot read from the name and types, such as a special case,
   a unit, an error, an order of calls, a duty to release a resource.
-  When the name and types say it all, write nothing.
+  When the name and types say it all, write nothing. Document the
+  component's own contract, not what the code that uses it does: how
+  components work together is written in the documentation of the
+  system or of the code that uses them.
 - C2. Every implementation fulfills the whole contract: it asks no more
   of the caller, promises no less, and raises no error outside it. If it
   cannot, change the contract or split the interface. A use an
@@ -173,7 +188,9 @@ then C and S, then I, D and E.
   internals. One concept has one word, taken from the standard of the
   domain where it has one. A quantity carries its unit. A number or
   string that stands for a decision gets a name; one that explains
-  itself does not.
+  itself does not. A value passed on without a change of meaning keeps
+  its name, such as a parameter stored in a field; a new name marks a
+  new meaning or form, such as `payload = serialize(message)`.
 - E2. A comment explains a reason the code cannot show. It does not
   retell the code.
 
@@ -187,3 +204,17 @@ then C and S, then I, D and E.
   task did not need. Name every rule the change still breaks, with the
   exception that allows it, one line each. If there is nothing to name,
   write nothing.
+- Before you add to a component, check that each name, setting, error,
+  log line, metric, comment, doc line, dependency and test in it is
+  about its own job. A reason that belongs to a user of the component,
+  such as "Checkout drops its cache on this message", goes to that user
+  or to the documentation of the system (D4, C1).
+- Do not extract a helper or a wrapper that the reader has to open to
+  follow simple logic; keep a thin class only when it fulfills a
+  contract its caller needs (D1).
+- When you pass a value on, keep its name; rename it only when its
+  meaning or form changes (E1).
+- Give a value of policy to the component that applies it, as a
+  parameter with a default where one makes sense; keep a fact as a
+  constant; add no setting for a number nobody sets (S1, N1).
+- An example you write follows all the rules, not only the one it shows.
