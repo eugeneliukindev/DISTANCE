@@ -8,8 +8,8 @@
 |---|---|---|---|
 | [**D**](#d---deep) | Deep | A module hides its knowledge behind a public API simpler than the internals | [D1](#d1-the-public-api-is-simpler-than-the-internals) [D2](#d2-fewer-special-cases) [D3](#d3-a-narrow-interface-for-each-caller) [D4](#d4-what-changes-together-lives-together) [D5](#d5-a-behavior-is-chosen-by-an-enum-not-a-bool) |
 | [**I**](#i---inward) | Inward | Dependencies point inward, toward business logic, which owns its interfaces and transactions | [I1](#i1-business-logic-does-not-depend-on-infrastructure) [I2](#i2-no-cycles-between-packages) [I3](#i3-business-logic-owns-its-interfaces) [I4](#i4-the-use-case-owns-the-transaction) |
-| [**S**](#s---single-owner) | Single owner | Knowledge, an invariant, state and a resource each have one owner | [S1](#s1-every-piece-of-knowledge-has-one-owner) [S2](#s2-only-the-owner-changes-an-invariant) [S3](#s3-less-mutable-state) [S4](#s4-every-resource-has-one-owner-that-releases-it) [S5](#s5-an-invariant-across-objects-has-one-root) |
-| [**T**](#t---translate-at-the-boundary) | Translate at the boundary | Foreign data and errors are checked and translated into our own once, at the system boundary | [T1](#t1-foreign-data-is-checked-at-the-boundary-and-parsed-into-our-own-type) [T2](#t2-foreign-errors-are-translated-into-ours-in-the-adapter) |
+| [**S**](#s---single-owner) | Single owner | Knowledge, an invariant, state and a resource each have one owner | [S1](#s1-every-piece-of-knowledge-has-one-owner) [S2](#s2-only-the-owner-changes-an-invariant) [S3](#s3-less-mutable-state) [S4](#s4-every-resource-has-one-owner-that-releases-it) [S5](#s5-an-invariant-across-objects-has-one-root) [S6](#s6-stored-data-has-one-owner) |
+| [**T**](#t---translate-at-the-boundary) | Translate at the boundary | Foreign data and errors are checked and translated into our own, and our data into the outside format, once, at the system boundary | [T1](#t1-foreign-data-is-checked-at-the-boundary-and-parsed-into-our-own-type) [T2](#t2-foreign-errors-are-translated-into-ours-in-the-adapter) [T3](#t3-our-data-gets-its-outside-format-at-the-boundary) |
 | [**A**](#a---always-handle-errors) | Always handle errors | An error is handled or passed up, but never lost | [A1](#a1-an-error-is-handled-or-passed-up) [A2](#a2-a-bug-is-not-caught) [A3](#a3-an-error-carries-its-facts-as-data) |
 | [**N**](#n---needed-now) | Needed now | Only what is needed now | [N1](#n1-only-what-is-needed-now) [N2](#n2-an-interface-only-where-a-second-implementation-is-real) |
 | [**C**](#c---contract) | Contract | The contract is written down and every implementation fulfills it | [C1](#c1-the-contract-is-written-in-the-public-api) [C2](#c2-every-implementation-fulfills-the-whole-contract) |
@@ -19,7 +19,7 @@ Code is complex when a change has to be made in many places, when a lot must be 
 
 **What the rules are about.** The rules are about the design of code and its architecture: where the boundaries of modules go, what their public API is, which way dependencies run and who owns knowledge, state and errors. They are not about failures, process, tests and style: these have guides of their own (see [What is not here and why](#what-is-not-here-and-why)).
 
-**How to read the rules.** The first paragraph of each rule is its full statement, the same as in [AGENTS.md](AGENTS.md), the short version for AI agents; the rest explains and shows it. Each rule names its condition: where the condition does not hold, the rule is silent, and that is not an exception. Words after "such as" are examples, not the whole list: a case is judged by the definition beside them, not by whether it is on the list.
+**How to read the rules.** Under the heading of a rule a "Why" line says in plain words what the rule is for. The paragraph after it is the full statement of the rule, the same as in [AGENTS.md](AGENTS.md), the short version for AI agents; the rest explains and shows it. Each rule names its condition: where the condition does not hold, the rule is silent, and that is not an exception. Words after "such as" are examples, not the whole list: a case is judged by the definition beside them, not by whether it is on the list.
 
 **Always and by default.** A1, S4 and the check of foreign data where it enters (T1) hold always, whatever the codebase does: breaking them loses an error, data or money. Every other rule is a default and gives way in two cases: the codebase already does it another way in several places, or following the rule in a particular place adds more than it removes. The one who skips a rule names it and what it would add.
 
@@ -75,7 +75,7 @@ The rules are written for applications with business logic and input/output: ser
 
 The document includes only rules that are independently written down in the guidelines of several ecosystems and do not contradict published research. The grounds for each rule are collected in the section [What the rules rest on](#what-the-rules-rest-on).
 
-A tool can hold a part of the rules: I2 a checker of the dependencies between packages, a part of T1 and S3 a strict type checker. The rest is held by review.
+A tool can hold a part of the rules: I2 and the public API of a package (D1) a checker of the dependencies between packages, a part of T1 and S3 a strict type checker. The rest is held by review.
 
 ---
 
@@ -142,9 +142,11 @@ Instead of specific libraries and frameworks, the examples use placeholder types
 
 ### D1. The public API is simpler than the internals
 
-Extract a function, class or module when its name tells a meaning of its own and it either hides something behind a public API simpler than the code it replaces or gives one place to logic that several callers share. Length alone is no reason to split. Neither is a wrapper that only passes the call on, unless it fulfills a contract its caller needs, such as an interface the caller declared (I3). Everything is private unless code outside needs it.
+**Why:** so that a caller makes one simple call and need not know how the work is done inside.
 
-A function, class or module takes the complexity on itself: the caller makes one simple call, and the internals do all the work.
+A module takes complexity on itself: its public API is simpler than what it hides. What the module can decide or do itself, such as an order of steps, an intermediate value or a default, it does not hand to its caller. Extract a function, class or module when its name tells a meaning of its own and it either hides something behind a public API simpler than the code it replaces or gives one place to logic that several callers share. Length alone is no reason to split. Neither is a wrapper that only passes the call on, unless it fulfills a contract its caller needs, such as an interface the caller declared (I3). Everything is private unless code outside needs it; a package has a public API too, and other packages use only that.
+
+The caller makes one simple call, and the internals do all the work. Parsing JSON in a standard library is built this way, such as `json.loads` in Python: one call turns text into a value, and the buffers, the decoders and the parsing of numbers stay inside.
 
 ```python
 # Bad: the caller knows the acquirer's protocol and the order of steps
@@ -245,7 +247,13 @@ class OrderLines:
     def _merge_same_sku(self) -> None: ...
 ```
 
+A package has a public API in the same way: what other packages do not need stays an internal file.
+
+> **Example:** the `orders` package gives out `Order`, `OrderPayment` and `PostgresOrders`, which the entry point creates; the function in `orders/postgres.py` that parses a table row is not imported by other packages.
+
 ### D2. Fewer special cases
+
+**Why:** so that a caller does not catch errors where everything worked out anyway.
 
 Shape the contract so the caller has nothing to handle separately: when the goal of the call is already reached, that is success. A situation the caller must react to, such as a refusal or a shortage, still reaches the caller (A1).
 
@@ -288,6 +296,8 @@ def pay(self, order: Order, card_token: str) -> None:
 
 ### D3. A narrow interface for each caller
 
+**Why:** so that a change of a method you do not use does not touch you.
+
 When several callers share an interface, each depends only on the operations it uses. With one caller, or with no interface yet (N2), there is nothing to narrow.
 
 ```python
@@ -315,6 +325,8 @@ If there is only one caller, do not split the interface.
 > **Example:** while a single use case uses `Orders`, `get` and `save` stay in one interface.
 
 ### D4. What changes together lives together
+
+**Why:** so that one change is made in one place, not gathered across the project.
 
 Code that changes for one reason lives in one module, and code that changes for different reasons lives apart. Cut a module around the knowledge it hides, such as an area of the domain or an external system, not around the kind of code, such as all the interfaces, all the models or all the helpers. A module holds only its own knowledge, and not only in its code: its names, types, settings, errors, logs and metrics, comments, documentation, dependencies and tests do not tell what the code that uses it does, such as which business events it handles or which state it changes, unless the module's own job needs that.
 
@@ -385,6 +397,8 @@ The documentation of the system, unlike the documentation of one component, desc
 
 ### D5. A behavior is chosen by an enum, not a bool
 
+**Why:** so that a call reads without opening the function, and a third option has a place to go.
+
 A parameter that chooses between behaviors is an enum with names from the domain, not a bool. A bool stays where the value is a setting that truly has two states, such as on and off.
 
 At the place of the call `True` says nothing, and a third behavior does not fit into a bool.
@@ -422,7 +436,9 @@ def set_notifications(customer_id: str, mode: NotificationMode) -> None: ...
 
 ### I1. Business logic does not depend on infrastructure
 
-An external system is anything the code talks to beyond its own memory, such as a database, the network, files, the clock, randomness, the environment, another process. Its details change often, and such a change should touch one place. So a business rule and a call to an external system live in different code: only an adapter knows the system, its API is named in business terms, it is given to the code that uses it when that code is created, and it is created at the entry point. A single operation, such as the current time, is passed as a value or a function. Code with no business rule to protect, which only moves data, calls the system directly.
+**Why:** so that a change of a schema, a query or a library does not touch the business rules.
+
+An external system is anything the code talks to beyond its own memory, such as a database, the network, files, the clock, randomness, the environment, another process. Its details change often, and such a change should touch one place. So a business rule and a call to an external system live in different code: only an adapter knows the system, its API is named in business terms, it is given to the code that uses it when that code is created, and it is created at the entry point. A business rule itself reads and writes nothing: the use case loads what the rule needs, passes it as values and stores the result. A single operation, such as the current time, is passed as a value or a function. Code with no business rule to protect, which only moves data, calls the system directly.
 
 The external systems together are the infrastructure. Each such system has its own way of talking: a query language, a protocol, a data format, a library, error codes. Only the adapter knows that way.
 
@@ -469,6 +485,16 @@ class RedisCarts:  # adapter: Redis keys, commands and format are only here
 shopping = Shopping(RedisCarts(RedisClient(env("REDIS_URL"))))
 ```
 
+The rule itself reads and writes nothing: `Cart.add` above decides from the values it was given, and `Shopping` loads the cart and saves it. Such a rule is checked without an adapter or a fake, and it does not change when the storage does.
+
+```python
+# Bad: the rule goes to the storage itself; to check the limit you need Redis or a fake
+class Cart:
+    def add(self, sku: str, quantity: int, carts: RedisCarts) -> None:
+        ...
+        carts.save(self)
+```
+
 Infrastructure with a single operation is passed as a value or a function, without a class and an interface.
 
 ```python
@@ -500,6 +526,8 @@ The rule applies where there are business rules: the adapter protects them from 
 
 ### I2. No cycles between packages
 
+**Why:** so that a package can be understood, tested and changed without its neighbors.
+
 Dependencies between packages run one way: imports form no cycle.
 
 A cycle is broken in one of two ways: a package describes its public API in its own terms and stops knowing about its neighbor, or the interface is moved into the package that uses it.
@@ -524,6 +552,8 @@ shop/
 > **Example of the second way:** `orders` must notify the customer, and `notifications` needs the order data. The `OrderNotifier` interface is declared in `orders` and implemented in `notifications`, and `orders` no longer imports `notifications`.
 
 ### I3. Business logic owns its interfaces
+
+**Why:** so that business logic imports nothing from infrastructure and a new adapter is written to an interface that already exists.
 
 An interface through which business logic uses an external system is declared next to the business logic that uses it and in its terms. The adapter implements it and depends on business logic, not the other way round.
 
@@ -551,6 +581,8 @@ class PostgresOrders(Orders): ...
 ```
 
 ### I4. The use case owns the transaction
+
+**Why:** so that an operation happens whole or not at all.
 
 A transaction covers one business operation, so the use case that runs the operation begins and ends it. An entity knows nothing of transactions, and an adapter works inside the transaction it is given and does not commit it.
 
@@ -591,6 +623,8 @@ class Checkout:
 ## S - Single owner
 
 ### S1. Every piece of knowledge has one owner
+
+**Why:** so that a decision is changed in one place, with no copies to hunt for.
 
 A decision is anything that could have been otherwise, such as a business rule, a format, a threshold, an algorithm, a choice of provider. Every decision is written in one place. Code that looks alike but changes for different reasons is two decisions and stays separate. A fact that could not be otherwise, such as the seconds in a minute, is a constant. A value of policy, such as a limit, a threshold or a number of retries, belongs to the component that applies it: the component takes it when it is created or with the call, with a default where one makes sense, and does not read it from a global constant.
 
@@ -675,7 +709,9 @@ class Outbox:
 
 ### S2. Only the owner changes an invariant
 
-An invariant is a condition that state must always meet. State with an invariant is changed only by its owner's method, and the owner checks the transition; a change that fails leaves the state as it was. Data with no invariant needs no such guard.
+**Why:** so that an object cannot be brought into a state that must not exist.
+
+An invariant is a condition that state must always meet. State with an invariant is changed only by its owner's method, and the owner checks the transition; a change that fails leaves the state as it was. The owner is valid from the moment it is created, with nothing to call or set afterwards, and hands out no part of itself that can be changed past its methods. An invariant of plain data, such as a result or a message, is kept by its shape: states that cannot hold together are variants of one field, not several fields that must agree. Data with no invariant needs no such guard.
 
 Such state is closed inside the owning object. The caller says what to do instead of deciding for the owner.
 
@@ -700,7 +736,57 @@ orders.save(order)
 
 > **Example:** `Order.ship` checks the status before it changes any field, so a refused shipment leaves the order as it was. `Receipt` has no condition that ties its fields together, so it has no guarding methods.
 
+An object is ready as soon as it is created: while a step stands between creation and readiness, every caller has to remember it.
+
+```python
+# Bad: between creation and set_http_client the object exists but cannot be used
+shipping = CourierApiShipping()
+shipping.set_http_client(http_client)
+```
+
+```python
+# Good: created means ready
+shipping = CourierApiShipping(http_client)
+```
+
+The owner hands out no part of itself that can be changed past its methods.
+
+```python
+# Bad: lines() gives out the inner list, and a line is added past add
+order.lines().append(line)
+```
+
+```python
+# Good
+class Order:
+    # Returns a copy: changing it does not change the order.
+    def lines(self) -> list[OrderLine]: ...
+```
+
+Plain data has no method to stand guard, so its shape keeps the invariant.
+
+```python
+# Bad: nothing stops a courier delivery with no postal code, or one with both fields filled
+class Destination:
+    method: DeliveryMethod
+    postal_code: PostalCode | None
+    pickup_point_id: str | None
+```
+
+```python
+# Good: each method carries its own data, and a mismatch cannot be written
+class ToAddress:
+    postal_code: PostalCode
+
+class ToPickupPoint:
+    pickup_point_id: str
+
+Destination = ToAddress | ToPickupPoint  # one of the two
+```
+
 ### S3. Less mutable state
+
+**Why:** so that a result depends only on what the call shows.
 
 Everything a result depends on arrives as a parameter or is given when the object is created; nothing is read from state that any code can change. Data that has no reason to change is immutable.
 
@@ -721,6 +807,8 @@ def price(order: Order, discount_percent: int) -> Money:
 ```
 
 ### S4. Every resource has one owner that releases it
+
+**Why:** so that connections, files and locks do not leak on an error.
 
 A resource is anything that must be given back, such as a connection, a file, a lock, a background task, a temporary directory. The code that acquires it releases it on every path, an error included. Code that receives a resource does not release it, unless the contract hands that duty over (C1).
 
@@ -748,7 +836,9 @@ def export(orders: list[Order], path: str) -> None:
 
 ### S5. An invariant across objects has one root
 
-An invariant that ties several objects together has one owner, the root of the aggregate. The other objects of the aggregate change only through the root's methods, the aggregate is loaded and saved as a whole, and code outside refers to it by its id, not by a link to its parts.
+**Why:** so that a rule shared by several objects cannot be bypassed through one of them.
+
+An invariant that ties several objects together has one owner, the root of the aggregate. The other objects of the aggregate change only through the root's methods, the aggregate is loaded and saved as a whole, and code outside refers to it by its id, not by a link to its parts. A read that changes nothing may skip the aggregate and return only the data it needs.
 
 This is S2 for a group of objects: if a part can be changed past the root, the root can no longer keep the rule.
 
@@ -780,11 +870,37 @@ class Shipment:
         self._order_id = order_id
 ```
 
+A read that changes nothing has no invariant to guard, so it need not build the aggregates.
+
+> **Example:** the list of orders in the customer's account takes the number, the date and the total of each order in one query, `PostgresOrders.summaries(customer_id)`, and does not load the orders whole.
+
+### S6. Stored data has one owner
+
+**Why:** so that the schema of a table can change without breaking other packages.
+
+State kept in an external system, such as a table, a key or a file, has one owner: only the owning module reads and writes it, and other modules go through its public API.
+
+A table that two packages read can no longer be changed freely by either.
+
+```python
+# Bad: reports reads the orders table itself; now a column cannot be renamed without breaking the report
+# reports/sales.py
+row = database.fetch_one("SELECT sum(total) FROM orders WHERE paid_at >= $1 AND paid_at < $2", ...)
+```
+
+```python
+# Good: only the orders package knows its table; the report asks it for what it needs (D3)
+# reports/sales.py
+def revenue(orders: PaidOrders, start: date, end: date) -> Money: ...
+```
+
 ---
 
 ## T - Translate at the boundary
 
 ### T1. Foreign data is checked at the boundary and parsed into our own type
+
+**Why:** so that bad data stops at the entrance instead of breaking code far from it.
 
 Foreign data is anything that reaches the code from outside its own memory, such as a request, a table row, an API response, a settings file, a command-line argument. Check it once, where it enters. By default parse it there into your own type that guarantees validity; a value that needs no check stays as it is. Inside, trust what was checked and do not check again.
 
@@ -835,6 +951,8 @@ class Delivery:
 
 ### T2. Foreign errors are translated into ours in the adapter
 
+**Why:** so that business logic does not know the errors of a foreign system, and a client does not know our inner ones.
+
 Where you call an external system, translate its error the caller can react to, such as a refusal or an outage, into your own error. Its other errors stay as they are (A2): an answer that shows your own bug is not an outage. In the other direction, your own errors become a reply to the client only in the code that takes the client's request.
 
 The place of the call is the adapter, and it translates once: business logic sees only our exception. The code that takes the client's request is the handler: only it turns business logic errors into an HTTP status, an exit code or a message.
@@ -879,11 +997,35 @@ class Fulfillment:
             order.postpone_shipping()
 ```
 
+### T3. Our data gets its outside format at the boundary
+
+**Why:** so that the fields of an entity can change without breaking those who read our responses, events and tables.
+
+Data that leaves the code, such as a response, an event or a stored row, gets its format where it leaves: the code at the boundary builds it from your own types. An entity does not serialize itself, so a change of its fields does not change what others read.
+
+The code at the boundary is the handler for a response and the adapter for a row, an event or a request to an external system. A format that others read is a promise; the fields of an entity are internals and change freely.
+
+```python
+# Bad: the response is a dump of the entity; a renamed field breaks the clients, a new one is shown to everyone
+def order_response(order: Order) -> bytes:
+    return serialize(order)
+```
+
+```python
+# Good: the handler names what the client gets; Order changes apart from the response
+def order_response(order: Order) -> dict:
+    return {"id": order.id(), "status": order.status().value, "tracking_number": order.tracking_number()}
+```
+
+> **Example:** `RedisPriceEvents` in D1 publishes `PriceChanged(sku, price)`, a message declared for the channel, not the product itself; `PostgresOrders.save` builds the row from the order, and `Order` does not know the columns.
+
 ---
 
 ## A - Always handle errors
 
 ### A1. An error is handled or passed up
+
+**Why:** so that no error vanishes without a trace.
 
 Handle only the error you expect and know what to do with. Pass every other error up; never drop one.
 
@@ -906,6 +1048,8 @@ except MailUnavailable:
 ```
 
 ### A2. A bug is not caught
+
+**Why:** so that a bug shows at once and where it arose, not later in wrong data.
 
 A bug, and a failure nobody can react to, are not turned into an ordinary result: they fall through to the single top-level handler, which reports them. Where there is no caller, as in a background task or a queue consumer, that code is the top-level handler and reports the error itself.
 
@@ -942,6 +1086,8 @@ def ship(self, order: Order) -> None:
 
 ### A3. An error carries its facts as data
 
+**Why:** so that a caller reads the facts from fields instead of parsing the message text.
+
 An error class whose message follows one template takes its facts as fields and builds the message from them, so a caller reads the fields, not the text. An error with no facts needs no fields.
 
 The facts stay with the error wherever it travels.
@@ -973,6 +1119,8 @@ raise OutOfStock(sku, wanted=quantity, left=stock.left(sku))
 
 ### N1. Only what is needed now
 
+**Why:** so that nobody writes and maintains code nobody needs.
+
 Write only what the task requires; what the always-rules demand is part of the task. Think ahead only where a later change is expensive because others already depend on it, such as data already stored or an API others already call.
 
 Features, parameters, settings and extension points the current task does not require are not added. "Might come in handy" is not a reason.
@@ -999,6 +1147,8 @@ Thinking ahead pays where a later change is expensive, for example in the format
 > **Example:** an amount is stored together with its currency from the start: adding a currency to millions of rows already written is expensive, while renaming a method is cheap.
 
 ### N2. An interface only where a second implementation is real
+
+**Why:** so that a reader has no extra layer with a single implementation behind it.
 
 Introduce an interface when there are two implementations now; a test fake counts (C2). While there is one, depend on the class: extracting the interface later is a mechanical change.
 
@@ -1041,6 +1191,8 @@ class InMemoryOrders(Orders): ...
 
 ### C1. The contract is written in the public API
 
+**Why:** so that a method can be used without reading its code.
+
 In the documentation of a public method, write what a caller must know and cannot read from the name and types, such as a special case, a unit, an error, an order of calls, a duty to release a resource. When the name and types say it all, write nothing. Document the component's own contract, not what the code that uses it does: how components work together is written in the documentation of the system or of the code that uses them.
 
 ```python
@@ -1065,6 +1217,8 @@ def get(self, order_id: str) -> Order | None: ...
 > **Example:** the documentation of `RedisPubSubBus` in D4 says what the transport guarantees; why Checkout subscribes to `price_changed` is written with Checkout or in the architecture of the system.
 
 ### C2. Every implementation fulfills the whole contract
+
+**Why:** so that one implementation can replace another and break nothing.
 
 Every implementation fulfills the whole contract: it asks no more of the caller, promises no less, and raises no error outside it. If it cannot, change the contract or split the interface. A use an implementation cannot serve is refused by its type or when it is created, not only in the docs. A subclass is an implementation too: inherit only from a class made for it, otherwise hold the object in a field. A fake and the real adapter pass the same contract test.
 
@@ -1135,7 +1289,9 @@ def test_postgres_orders_keep_the_contract() -> None:  # slow: needs a real data
 
 ### E1. A name says what it is and why
 
-A name states the meaning in the domain, not the type or the internals. One concept has one word, taken from the standard of the domain where it has one. A quantity carries its unit. A number or string that stands for a decision gets a name; one that explains itself does not. A value passed on without a change of meaning keeps its name, such as a parameter stored in a field; a new name marks a new meaning or form, such as `payload = serialize(message)`.
+**Why:** so that the code reads without opening definitions and guessing.
+
+A name states the meaning in the domain, not the type or the internals. One concept has one word, taken from the standard of the domain where it has one. A quantity carries its unit. A number or string that stands for a decision gets a name; one that explains itself does not. A value passed on without a change of meaning keeps its name, such as a parameter stored in a field; a new name marks a new meaning or form, such as `payload = serialize(message)`. A name tells whether the call changes state: a function named as a question or a value changes nothing its caller can observe.
 
 ```python
 # Bad
@@ -1207,7 +1363,26 @@ payload = serialize(message)  # the message became bytes, so the name changed
 message = serialize(message)
 ```
 
+A name tells whether the call changes state: the reader of a call does not open the function to learn that.
+
+```python
+# Bad: the name asks a question, and the call releases the hold
+class Reservations:
+    def is_hold_expired(self, sku: str, now: datetime) -> bool:
+        ...
+        self._release(sku)
+```
+
+```python
+# Good: the question changes nothing; the action is named as an action
+class Reservations:
+    def is_hold_expired(self, sku: str, now: datetime) -> bool: ...
+    def release_expired_holds(self, now: datetime) -> None: ...
+```
+
 ### E2. A comment explains only "why"
+
+**Why:** so that the code keeps the reason it cannot show itself.
 
 A comment explains a reason the code cannot show. It does not retell the code.
 
@@ -1236,22 +1411,24 @@ There are no strictly proven rules in code design. Almost all studies show a cor
 | Rule | Where it is written | Evidence |
 |---|---|---|
 | Follow the codebase | PEP 8; PEP 20; Google Style Guides; C++ Core Guidelines NL.4; Software Engineering at Google, ch. 8 | Code that is unusual for its own project contains bugs more often (Ray et al. 2016) |
-| D1 | C++ Core Guidelines C.3, C.9; Effective Java 15; Rust API Guidelines C-STRUCT-PRIVATE; PEP 8; .NET Design Guidelines | Files with an unstable interface contain bugs noticeably more often and change more often (Mo et al. 2019, 19 projects) |
+| D1 | C++ Core Guidelines C.3, C.9; Effective Java 15; Rust API Guidelines C-STRUCT-PRIVATE; PEP 8; .NET Design Guidelines. The public API of a package: Go (internal packages); Spring Modulith (application modules) | Files with an unstable interface contain bugs noticeably more often and change more often (Mo et al. 2019, 19 projects) |
 | D2 | Effective Java 54; .NET Design Guidelines (an empty collection instead of null); Go Code Review Comments (In-Band Errors); Azure API Guidelines and AWS Well-Architected (idempotency) | 92% of catastrophic failures in five distributed systems are incorrect handling of an explicitly reported error (Yuan et al. 2014) |
 | D3 | Go Proverbs; Google Go Style (Interfaces); C++ Core Guidelines T.41; Rust API Guidelines C-GENERIC; .NET Design Guidelines | Interfaces that clients use in parts change more often (Romano & Pinzger 2011, 10 systems) |
 | D4 | .NET Architecture Guides (Separation of concerns; Single responsibility; ASP.NET Core feature organization); Android modularization (High cohesion and low coupling); Google Go Style (Package size); Go Blog: Package names | Studies are not checked yet |
 | D5 | Rust API Guidelines C-CUSTOM-TYPE; .NET Design Guidelines (Choosing Between Enum and Boolean Parameters); C++ Core Guidelines I.4. A bool for a setting of two states: Google Go Style (Variadic options) | Studies are not checked yet |
-| I1 | Microsoft .NET Architecture Guides (dependency inversion, persistence ignorance); Azure Architecture Center; AWS Prescriptive Guidance. Objection: Google Go Style advises against wrapping clients in your own interfaces | There are no comparative studies, so the rule is conditional |
+| I1 | Microsoft .NET Architecture Guides (dependency inversion, persistence ignorance); Azure Architecture Center; AWS Prescriptive Guidance. A rule that reads and writes nothing: Google Testing Blog (Functional Core, Imperative Shell); C++ Core Guidelines F.8. Objection: Google Go Style advises against wrapping clients in your own interfaces | There are no comparative studies, so the rule is conditional |
 | I2 | C++ Core Guidelines SF.9; in Go cycles between packages are forbidden by the compiler | Components in cycles have twice as many failures (Zimmermann & Nagappan 2007, Windows Server 2003) |
 | I3 | Go Code Review Comments (Interfaces); Google Go Style (Interface ownership and visibility); .NET Architecture Guides (Clean architecture); AWS Prescriptive Guidance (Hexagonal architecture: ports and adapters) | Studies are not checked yet |
 | I4 | Spring Data JPA (Transactionality: a service defines the transactional boundaries); .NET Microservices Guide (Unit of Work; the application layer runs the transaction) | Studies are not checked yet |
 | S1 | C++ Core Guidelines ES.3; Microsoft .NET Architecture Guides; OWASP ASVS 1.1.6; Linux kernel coding style. Caveat about similar code: Go Proverbs, Google Testing Blog | Copies changed inconsistently are harmful (Juergens et al. 2009); the other copies add no bugs (Rahman et al. 2010; Kapser & Godfrey 2008) |
-| S2 | C++ Core Guidelines C.2, C.40; Effective Java 16; Rust API Guidelines C-VALIDATE; .NET Design Guidelines. A failed change leaves the state as it was: Effective Java 76; The Rustonomicon (Exception Safety) | There are few direct studies |
+| S2 | C++ Core Guidelines C.2, C.40; Effective Java 16; Rust API Guidelines C-VALIDATE; .NET Design Guidelines. A failed change leaves the state as it was: Effective Java 76; The Rustonomicon (Exception Safety). Valid once created: C++ Core Guidelines C.41. No mutable internals handed out: Effective Java 50. Variants instead of fields that must agree: Rust API Guidelines C-CUSTOM-TYPE; Effective Java 23. | There are few direct studies |
 | S3 | C++ Core Guidelines I.2, Con.1; Effective Java 17; Google Python Style; NASA/JPL Power of Ten, rule 6; Twelve-Factor App | 97% of concurrency bugs, not counting deadlocks, are a violation of atomicity or of the order of access to shared state (Lu et al. 2008) |
 | S4 | C++ Core Guidelines R.1, E.6; Effective Java 9; The Rust Book, ch. 15 (Drop); Effective Go (Defer); PEP 343 | There are few direct studies |
-| S5 | .NET Microservices Guide (Aggregate root); Azure Architecture Center (Tactical DDD: aggregates); Spring Data JDBC (Domain Driven Design and aggregates) | Studies are not checked yet |
+| S5 | .NET Microservices Guide (Aggregate root); Azure Architecture Center (Tactical DDD: aggregates); Spring Data JDBC (Domain Driven Design and aggregates). A read past the aggregate: .NET Microservices Guide (simplified CQRS); Azure Architecture Center (CQRS) | Studies are not checked yet |
+| S6 | .NET Microservices Guide (Data sovereignty); Azure Architecture Center (Data considerations); Spring Modulith (application modules) | Studies are not checked yet |
 | T1 | OWASP Input Validation Cheat Sheet; OWASP ASVS 5.1; SEI CERT MET00-J; The Rust Book, ch. 9; Effective Java 49; C++ Core Guidelines I.4 | Vulnerabilities from unvalidated input rank 1, 3, 5 and 7 in the CWE Top 25 for 2024 |
 | T2 | Effective Java 73; The Rust Book, ch. 9; .NET Design Guidelines; Google Go Style; Google AIP-193; C++ Core Guidelines I.10 | There are no direct studies |
+| T3 | Azure Architecture Center (Microservices: an API models the domain, not the internal implementation); Effective Java 86, 87 (a serialized form is a public API) | Studies are not checked yet |
 | A1 | Effective Java 77; Go Code Review Comments (Handle Errors); PEP 8 and PEP 20; .NET CA1031; SEI CERT ERR00-J | 92% of catastrophic failures in five distributed systems are incorrect handling of an explicitly reported error; in a quarter of the cases it was simply ignored (Yuan et al. 2014) |
 | A2 | Effective Java 70; The Rust Book, ch. 9; C++ Core Guidelines E.17; Go Code Review Comments (Don't Panic); .NET Design Guidelines | Catching an overly general exception is linked to bugs in some projects (de Padua & Shang 2018) |
 | A3 | Effective Java 75; Rust API Guidelines C-GOOD-ERR; .NET Design Guidelines (Designing Custom Exceptions) | There are no direct studies |
@@ -1259,7 +1436,7 @@ There are no strictly proven rules in code design. Almost all studies show a cor
 | N2 | Go Code Review Comments; Google Go Style; .NET Design Guidelines; C++ Core Guidelines T.1 | There are no direct studies |
 | C1 | C++ Core Guidelines I.5, I.7; Effective Java 56, 74; Rust API Guidelines C-FAILURE; .NET Design Guidelines; Google Go Style; AWS Well-Architected | A mismatch between documentation and code can be a bug (Tan et al. 2007) |
 | C2 | C++ Core Guidelines C.120; Google C++ Style; Effective Java 10, 18, 19; .NET Design Guidelines; Go and Rust have no inheritance. The same contract test for a fake and the real adapter: Software Engineering at Google, ch. 13 | Files with broken inheritance have 35-503% more bugs (Mo et al. 2019); experiments on inheritance depth contradict each other (Daly et al. 1996; Prechelt et al. 2003) |
-| E1 | C++ Core Guidelines ES.45, NL.19; .NET Design Guidelines; SEI CERT DCL06-C; Linux kernel coding style; Swift API Design Guidelines (Use Terminology Well); Google AIP-141 and Prometheus naming (the unit in the name) | With words instead of abbreviations bugs are found 14-19% faster (Hofmeister et al. 2017; Schankin et al. 2018); names that do not match the code are seen by developers as poor practice (Arnaoudova et al. 2016), and flawed names go with more static analysis warnings (Butler et al. 2010) |
+| E1 | C++ Core Guidelines ES.45, NL.19; .NET Design Guidelines; SEI CERT DCL06-C; Linux kernel coding style; Swift API Design Guidelines (Use Terminology Well); Google AIP-141 and Prometheus naming (the unit in the name). The name shows a change of state: Swift API Design Guidelines (Name functions and methods according to their side-effects); .NET Design Guidelines (Choosing Between Properties and Methods) | With words instead of abbreviations bugs are found 14-19% faster (Hofmeister et al. 2017; Schankin et al. 2018); names that do not match the code are seen by developers as poor practice (Arnaoudova et al. 2016), and flawed names go with more static analysis warnings (Butler et al. 2010) |
 | E2 | C++ Core Guidelines NL.1, NL.2; Google Style Guides; Google Engineering Practices; Linux kernel coding style | There are few direct studies |
 
 ### What is not here and why
@@ -1267,7 +1444,6 @@ There are no strictly proven rules in code design. Almost all studies show a cor
 | Idea | Why it is not included |
 |---|---|
 | Law of Demeter | one guideline and one study, the effect almost disappears once code size is taken into account |
-| Decisions apart from side effects | one guideline, no studies |
 | Polymorphism instead of branching | in experiments the simple solution is sometimes better; branching on type does not affect the number of bugs (Prechelt et al. 2001; Hall et al. 2014) |
 | Pin the behavior with a test before a change | not found in the guidelines, no studies |
 | Test before code (TDD) | the order "test before or after" does not affect the result (Fucci et al. 2017) |
@@ -1285,6 +1461,6 @@ There are no strictly proven rules in code design. Almost all studies show a cor
 
 ### Sources
 
-Guidelines: [C++ Core Guidelines](https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines), [Effective Java](https://www.informit.com/store/effective-java-9780134686097), [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments), [Go Proverbs](https://go-proverbs.github.io), [Google Go Style](https://google.github.io/styleguide/go/decisions), [Google C++ Style](https://google.github.io/styleguide/cppguide.html), [Google Python Style](https://google.github.io/styleguide/pyguide.html), [Google Engineering Practices](https://google.github.io/eng-practices/review/), [Software Engineering at Google](https://abseil.io/resources/swe-book), [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/checklist.html), [The Rust Book, ch. 9](https://doc.rust-lang.org/book/ch09-03-to-panic-or-not-to-panic.html), [.NET Design Guidelines](https://learn.microsoft.com/dotnet/standard/design-guidelines/), [.NET Architecture Guides](https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/architectural-principles), [Azure Architecture Center](https://learn.microsoft.com/azure/architecture/guide/design-principles/design-for-evolution), [PEP 8](https://peps.python.org/pep-0008), [PEP 20](https://peps.python.org/pep-0020), [.NET CA1031](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1031), [SEI CERT ERR00-J](https://cmu-sei.github.io/secure-coding-standards/sei-cert-oracle-coding-standard-for-java/rules/exceptional-behavior-err/err00-j), [OWASP Input Validation Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html), [CWE Top 25](https://cwe.mitre.org/top25/archive/2024/2024_top25_list), [Linux kernel coding style](https://kernel.org/doc/html/latest/process/coding-style.html), [Twelve-Factor App](https://12factor.net), [Swift API Design Guidelines](https://www.swift.org/documentation/api-design-guidelines/), [.NET Parameter Design](https://learn.microsoft.com/dotnet/standard/design-guidelines/parameter-design), [.NET Designing Custom Exceptions](https://learn.microsoft.com/previous-versions/dotnet/netframework-3.5/ms229064(v=vs.90)), [Rust API Guidelines C-GOOD-ERR](https://rust-lang.github.io/api-guidelines/interoperability.html), [Google AIP-141](https://google.aip.dev/141), [Prometheus naming](https://prometheus.io/docs/practices/naming/), [Effective Go](https://go.dev/doc/effective_go#defer), [The Rust Book, ch. 15](https://doc.rust-lang.org/book/ch15-03-drop.html), [PEP 343](https://peps.python.org/pep-0343), [The Rustonomicon](https://doc.rust-lang.org/nomicon/exception-safety.html), [Google Go Style: best practices](https://google.github.io/styleguide/go/best-practices), [Go Blog: Package names](https://go.dev/blog/package-names), [Android modularization](https://developer.android.com/topic/modularization/patterns#cohesion-coupling), [ASP.NET Core feature organization](https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/develop-asp-net-core-mvc-apps#feature-organization), [Rust API Guidelines C-CUSTOM-TYPE](https://rust-lang.github.io/api-guidelines/type-safety.html#c-custom-type), [.NET Clean architecture](https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/common-web-application-architectures#clean-architecture), [AWS Prescriptive Guidance: hexagonal architecture](https://docs.aws.amazon.com/prescriptive-guidance/latest/hexagonal-architectures/adapt-to-change.html), [Spring Data JPA: Transactionality](https://docs.spring.io/spring-data/jpa/reference/jpa/transactions.html), [.NET Microservices Guide: Unit of Work](https://learn.microsoft.com/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/infrastructure-persistence-layer-design#implementing-unit-of-work), [.NET Microservices Guide: application layer](https://learn.microsoft.com/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/microservice-application-layer-implementation-web-api), [.NET Microservices Guide: aggregate root](https://learn.microsoft.com/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/microservice-domain-model#the-aggregate-root-or-root-entity-pattern), [Azure Architecture Center: tactical DDD](https://learn.microsoft.com/azure/architecture/microservices/model/tactical-ddd#aggregates), [Spring Data JDBC: aggregates](https://docs.spring.io/spring-data/relational/reference/jdbc/domain-driven-design.html).
+Guidelines: [C++ Core Guidelines](https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines), [Effective Java](https://www.informit.com/store/effective-java-9780134686097), [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments), [Go Proverbs](https://go-proverbs.github.io), [Google Go Style](https://google.github.io/styleguide/go/decisions), [Google C++ Style](https://google.github.io/styleguide/cppguide.html), [Google Python Style](https://google.github.io/styleguide/pyguide.html), [Google Engineering Practices](https://google.github.io/eng-practices/review/), [Software Engineering at Google](https://abseil.io/resources/swe-book), [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/checklist.html), [The Rust Book, ch. 9](https://doc.rust-lang.org/book/ch09-03-to-panic-or-not-to-panic.html), [.NET Design Guidelines](https://learn.microsoft.com/dotnet/standard/design-guidelines/), [.NET Architecture Guides](https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/architectural-principles), [Azure Architecture Center](https://learn.microsoft.com/azure/architecture/guide/design-principles/design-for-evolution), [PEP 8](https://peps.python.org/pep-0008), [PEP 20](https://peps.python.org/pep-0020), [.NET CA1031](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1031), [SEI CERT ERR00-J](https://cmu-sei.github.io/secure-coding-standards/sei-cert-oracle-coding-standard-for-java/rules/exceptional-behavior-err/err00-j), [OWASP Input Validation Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html), [CWE Top 25](https://cwe.mitre.org/top25/archive/2024/2024_top25_list), [Linux kernel coding style](https://kernel.org/doc/html/latest/process/coding-style.html), [Twelve-Factor App](https://12factor.net), [Swift API Design Guidelines](https://www.swift.org/documentation/api-design-guidelines/), [.NET Parameter Design](https://learn.microsoft.com/dotnet/standard/design-guidelines/parameter-design), [.NET Designing Custom Exceptions](https://learn.microsoft.com/previous-versions/dotnet/netframework-3.5/ms229064(v=vs.90)), [Rust API Guidelines C-GOOD-ERR](https://rust-lang.github.io/api-guidelines/interoperability.html), [Google AIP-141](https://google.aip.dev/141), [Prometheus naming](https://prometheus.io/docs/practices/naming/), [Effective Go](https://go.dev/doc/effective_go#defer), [The Rust Book, ch. 15](https://doc.rust-lang.org/book/ch15-03-drop.html), [PEP 343](https://peps.python.org/pep-0343), [The Rustonomicon](https://doc.rust-lang.org/nomicon/exception-safety.html), [Google Go Style: best practices](https://google.github.io/styleguide/go/best-practices), [Go Blog: Package names](https://go.dev/blog/package-names), [Android modularization](https://developer.android.com/topic/modularization/patterns#cohesion-coupling), [ASP.NET Core feature organization](https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/develop-asp-net-core-mvc-apps#feature-organization), [Rust API Guidelines C-CUSTOM-TYPE](https://rust-lang.github.io/api-guidelines/type-safety.html#c-custom-type), [.NET Clean architecture](https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/common-web-application-architectures#clean-architecture), [AWS Prescriptive Guidance: hexagonal architecture](https://docs.aws.amazon.com/prescriptive-guidance/latest/hexagonal-architectures/adapt-to-change.html), [Spring Data JPA: Transactionality](https://docs.spring.io/spring-data/jpa/reference/jpa/transactions.html), [.NET Microservices Guide: Unit of Work](https://learn.microsoft.com/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/infrastructure-persistence-layer-design#implementing-unit-of-work), [.NET Microservices Guide: application layer](https://learn.microsoft.com/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/microservice-application-layer-implementation-web-api), [.NET Microservices Guide: aggregate root](https://learn.microsoft.com/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/microservice-domain-model#the-aggregate-root-or-root-entity-pattern), [Azure Architecture Center: tactical DDD](https://learn.microsoft.com/azure/architecture/microservices/model/tactical-ddd#aggregates), [Spring Data JDBC: aggregates](https://docs.spring.io/spring-data/relational/reference/jdbc/domain-driven-design.html), [Spring Modulith: application modules](https://docs.spring.io/spring-modulith/reference/fundamentals.html), [Go: internal packages](https://go.dev/doc/go1.4#internalpackages), [.NET Microservices Guide: data sovereignty](https://learn.microsoft.com/dotnet/architecture/microservices/architect-microservice-container-applications/data-sovereignty-per-microservice), [Azure Architecture Center: data considerations](https://learn.microsoft.com/azure/architecture/microservices/design/data-considerations), [Azure Architecture Center: microservices style](https://learn.microsoft.com/azure/architecture/guide/architecture-styles/microservices), [.NET Microservices Guide: simplified CQRS](https://learn.microsoft.com/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/apply-simplified-microservice-cqrs-ddd-patterns), [Azure Architecture Center: CQRS](https://learn.microsoft.com/azure/architecture/patterns/cqrs), [Google Testing Blog: Functional Core, Imperative Shell](https://testing.googleblog.com/2025/10/simplify-your-code-functional-core.html).
 
 Research: [Mo et al. 2019](https://www.cs.drexel.edu/~yc349/papers/2019/tse2019.pdf), [Yuan et al. 2014](https://gwern.net/doc/cs/algorithm/2014-yuan.pdf), [Zimmermann & Nagappan 2007](https://thomas-zimmermann.com/publications/files/zimmermann-issre-2007.pdf), [Juergens et al. 2009](https://ar5iv.labs.arxiv.org/html/1701.05472), [Rahman et al. 2010](https://www.microsoft.com/en-us/research/publication/clones-what-is-that-smell/), [Kapser & Godfrey 2008](https://cormack.uwaterloo.ca/~migod/papers/2008/emse08-ClonePatterns.pdf), [Lu et al. 2008](https://www.cs.columbia.edu/~junfeng/10fa-e6998/papers/concurrency-bugs.pdf), [Xu et al. 2015](https://cseweb.ucsd.edu/~tixu/papers/fse15.pdf), [Tan et al. 2007](https://www.cs.purdue.edu/homes/lintan/publications/icomment_sosp07.pdf), [Hofmeister et al. 2017](https://www.se.cs.uni-saarland.de/publications/docs/HoSeHo17.pdf), [Schankin et al. 2018](https://brains-on-code.github.io/descriptive-compound-identifier-names.pdf), [Ray et al. 2016](https://arxiv.org/abs/1506.01159), [Prechelt et al. 2001](https://ps.ipd.kit.edu/180_778.php), [Prechelt et al. 2003](https://ps.ipd.kit.edu/180_837.php), [Hall et al. 2014](https://uhra.herts.ac.uk/handle/2299/14912), [Fucci et al. 2017](https://arxiv.org/abs/1611.05994), [de Padua & Shang 2018](https://ece.uwaterloo.ca/~wshang/pubs/MSR2018_GUI.pdf), [Arnaoudova et al. 2016](https://doi.org/10.1007/s10664-014-9350-8), [Butler et al. 2010](https://core.ac.uk/download/82911858.pdf).

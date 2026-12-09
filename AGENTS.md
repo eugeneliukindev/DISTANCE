@@ -48,13 +48,17 @@ then C and S, then I, D and E.
 
 ## D - public API
 
-- D1. Extract a function, class or module when its name tells a meaning
-  of its own and it either hides something behind a public API simpler
-  than the code it replaces or gives one place to logic that several
-  callers share. Length alone is no reason to split. Neither is a
-  wrapper that only passes the call on, unless it fulfills a contract
-  its caller needs, such as an interface the caller declared (I3).
-  Everything is private unless code outside needs it.
+- D1. A module takes complexity on itself: its public API is simpler
+  than what it hides. What the module can decide or do itself, such as
+  an order of steps, an intermediate value or a default, it does not
+  hand to its caller. Extract a function, class or module when its name
+  tells a meaning of its own and it either hides something behind a
+  public API simpler than the code it replaces or gives one place to
+  logic that several callers share. Length alone is no reason to split.
+  Neither is a wrapper that only passes the call on, unless it fulfills
+  a contract its caller needs, such as an interface the caller declared
+  (I3). Everything is private unless code outside needs it; a package
+  has a public API too, and other packages use only that.
 - D2. Shape the contract so the caller has nothing to handle separately:
   when the goal of the call is already reached, that is success. A
   situation the caller must react to, such as a refusal or a shortage,
@@ -85,9 +89,11 @@ then C and S, then I, D and E.
   and a call to an external system live in different code: only an
   adapter knows the system, its API is named in business terms, it is
   given to the code that uses it when that code is created, and it is
-  created at the entry point. A single operation, such as the current
-  time, is passed as a value or a function. Code with no business rule
-  to protect, which only moves data, calls the system directly.
+  created at the entry point. A business rule itself reads and writes
+  nothing: the use case loads what the rule needs, passes it as values
+  and stores the result. A single operation, such as the current time,
+  is passed as a value or a function. Code with no business rule to
+  protect, which only moves data, calls the system directly.
 - I2. Dependencies between packages run one way: imports form no cycle.
 - I3. An interface through which business logic uses an external system
   is declared next to the business logic that uses it and in its terms.
@@ -112,7 +118,12 @@ then C and S, then I, D and E.
 - S2. An invariant is a condition that state must always meet. State
   with an invariant is changed only by its owner's method, and the
   owner checks the transition; a change that fails leaves the state as
-  it was. Data with no invariant needs no such guard.
+  it was. The owner is valid from the moment it is created, with nothing
+  to call or set afterwards, and hands out no part of itself that can be
+  changed past its methods. An invariant of plain data, such as a result
+  or a message, is kept by its shape: states that cannot hold together
+  are variants of one field, not several fields that must agree. Data
+  with no invariant needs no such guard.
 - S3. Everything a result depends on arrives as a parameter or is given
   when the object is created; nothing is read from state that any code
   can change. Data that has no reason to change is immutable.
@@ -125,7 +136,11 @@ then C and S, then I, D and E.
   root of the aggregate. The other objects of the aggregate change only
   through the root's methods, the aggregate is loaded and saved as a
   whole, and code outside refers to it by its id, not by a link to its
-  parts.
+  parts. A read that changes nothing may skip the aggregate and return
+  only the data it needs.
+- S6. State kept in an external system, such as a table, a key or a
+  file, has one owner: only the owning module reads and writes it, and
+  other modules go through its public API.
 
 ## T - boundary
 
@@ -141,6 +156,10 @@ then C and S, then I, D and E.
   bug is not an outage. In the other direction, your own errors become
   a reply to the client only in the code that takes the client's
   request.
+- T3. Data that leaves the code, such as a response, an event or a
+  stored row, gets its format where it leaves: the code at the boundary
+  builds it from your own types. An entity does not serialize itself, so
+  a change of its fields does not change what others read.
 
 ## A - errors
 
@@ -190,7 +209,9 @@ then C and S, then I, D and E.
   string that stands for a decision gets a name; one that explains
   itself does not. A value passed on without a change of meaning keeps
   its name, such as a parameter stored in a field; a new name marks a
-  new meaning or form, such as `payload = serialize(message)`.
+  new meaning or form, such as `payload = serialize(message)`. A name
+  tells whether the call changes state: a function named as a question
+  or a value changes nothing its caller can observe.
 - E2. A comment explains a reason the code cannot show. It does not
   retell the code.
 
