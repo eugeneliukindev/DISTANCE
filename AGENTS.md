@@ -203,15 +203,13 @@ then C and S, then I, D and E.
 
 ## E - evident
 
-- E1. A name states the meaning in the domain, not the type or the
-  internals. One concept has one word, taken from the standard of the
-  domain where it has one. A quantity carries its unit. A number or
-  string that stands for a decision gets a name; one that explains
-  itself does not. A value passed on without a change of meaning keeps
-  its name, such as a parameter stored in a field; a new name marks a
-  new meaning or form, such as `payload = serialize(message)`. A name
-  tells whether the call changes state: a function named as a question
-  or a value changes nothing its caller can observe.
+- E1. Read the name with its object or module and its type at the call
+  site. It states the domain role or observable effect, including when
+  work is queued or complete. If the natural reading promises a
+  different effect, fix the name or contract. Use one term for one
+  concept and preserve it while the meaning stays the same. Make units
+  evident from the type, expression, name or surrounding contract.
+  Name literals that encode a decision.
 - E2. A comment explains a reason the code cannot show. It does not
   retell the code.
 
@@ -233,6 +231,10 @@ then C and S, then I, D and E.
 - Do not extract a helper or a wrapper that the reader has to open to
   follow simple logic; keep a thin class only when it fulfills a
   contract its caller needs (D1).
+- Review new and changed public names at their call sites before you
+  reply. Read each call without its body, then verify the result and
+  when it is reached against the implementation. Fix any mismatch in
+  the name, signature or contract.
 - When you pass a value on, keep its name; rename it only when its
   meaning or form changes (E1).
 - Give a value of policy to the component that applies it, as a

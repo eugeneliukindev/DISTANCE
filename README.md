@@ -1291,7 +1291,20 @@ def test_postgres_orders_keep_the_contract() -> None:  # slow: needs a real data
 
 **Why:** so that the code reads without opening definitions and guessing.
 
-A name states the meaning in the domain, not the type or the internals. One concept has one word, taken from the standard of the domain where it has one. A quantity carries its unit. A number or string that stands for a decision gets a name; one that explains itself does not. A value passed on without a change of meaning keeps its name, such as a parameter stored in a field; a new name marks a new meaning or form, such as `payload = serialize(message)`. A name tells whether the call changes state: a function named as a question or a value changes nothing its caller can observe.
+A name, read with its enclosing object or module and its type, states the role of a value or the effect of an operation. Read it at the call site. If its natural reading promises a different result, time of completion or state change, fix the name or the contract.
+
+- Use the established word for a concept in the domain. Use it consistently in code, documentation and public APIs. Give different roles different names when the distinction matters to callers.
+- Use the context already present at the call site. Keep the distinction between operations visible, such as a request that returns a result and one that streams it.
+- Name the effect the caller can rely on, such as reading state, queuing work, completing it or opening a resource. A name that reads as a value or a question promises no observable change.
+- Make the unit of a quantity clear in the type, expression, name or surrounding contract. Name literals that encode a decision. A value keeps its name until its meaning or representation changes.
+
+| Reads as | Actual effect | Name at the call site |
+| --- | --- | --- |
+| `agent.run_agent()` | Runs the agent | `agent.run()` |
+| `model.request2()` | Streams the result | `model.request_stream()` |
+| `queue.send(message)` | Queues the message for later delivery | `queue.enqueue(message)` |
+| `agents.command(id)` | Installs the agent if needed and returns its command | `agents.prepare_command(id)` |
+| `with call.events() as events` | Starts the call and stops it on exit | `with call.run() as events` |
 
 ```python
 # Bad
