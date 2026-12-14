@@ -1,0 +1,11 @@
+Compare current, both and Matt on two Python projects, two trials each,
+two fresh sessions per sequence. Step two inherits only the actual files
+from step one, even on failure. No manual fixes, hidden feedback or retries.
+Run local tests and original plus hidden tests after each step. A clean step
+passes all three. Report fully clean sequences first, then clean final
+snapshots, then total external checks. Report initial passes lost on the
+second step, production churn, usage and diagnostic probes separately.
+For desk, also change one rule in one non-client module and rename private
+storage. Select Both over Current only with more fully clean sequences,
+no fewer final passes, no more lost checks and no fewer working single
+rule edits. Small samples are exploratory. Matt is an external reference.

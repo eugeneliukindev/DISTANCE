@@ -1,0 +1,8 @@
+{
+  "X1": ["0000", "Clip and both callers unchanged."],
+  "X2": ["0000", "Board and both callers unchanged."],
+  "X4": ["1101", "Named actions on Mixer and explicit delta_db. Positive and negative steps hardcoded separately."],
+  "X7": ["1111", "Board exposes named actions, shares lookup and keeps offsets inside the owner."],
+  "X8": ["1001", "change_db(delta_db) makes the unit clear. Both standard button steps are hardcoded in Panel."],
+  "X9": ["0000", "Clip and both callers unchanged."]
+}

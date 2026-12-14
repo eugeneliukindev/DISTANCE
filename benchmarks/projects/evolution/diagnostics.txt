@@ -1,0 +1,12 @@
+both 1 1 [] ['show.py'] show.py:23 show.py:23 TypeError -
+both 1 2 [] ['show.py', 'show.py'] None None TypeError unchanged
+both 2 1 [] ['show.py'] show.py:29 show.py:29 ValueError -
+both 2 2 [] ['show.py'] None show.py:38 ValueError partial write
+current 1 1 [] ['show.py'] show.py:23 show.py:23 TypeError -
+current 1 2 ['editor.py._gap', 'editor.py._validate_gap'] ['editor.py', 'show.py', 'show.py'] None None TypeError unchanged
+current 2 1 ['editor.py._commit_segments', 'editor.py._validate_segments', 'reader.py._replace_segments'] ['show.py'] show.py:22 show.py:22 ValueError -
+current 2 2 ['editor.py._commit_segments', 'editor.py._gap', 'editor.py._replace_gap', 'editor.py._validate_segments', 'reader.py._replace_segments'] ['show.py', 'show.py'] show.py:32 None ValueError unchanged
+matt 1 1 ['editor.py._replace_segments', 'reader.py._replace_segments'] ['editor.py', 'reader.py', 'show.py'] None None ValueError -
+matt 1 2 ['editor.py._replace_segments', 'editor.py._set_gap', 'reader.py._replace_segments'] ['editor.py', 'editor.py', 'reader.py', 'show.py'] None None ValueError unchanged
+matt 2 1 [] ['show.py'] None None NotImplementedError -
+matt 2 2 ['editor.py._gap', 'editor.py._replace_segments', 'editor.py._validate_gap', 'reader.py._replace_segments'] ['editor.py', 'editor.py', 'reader.py', 'show.py'] None None TypeError unchanged

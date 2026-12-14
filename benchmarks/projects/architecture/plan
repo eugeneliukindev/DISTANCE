@@ -1,0 +1,27 @@
+Freeze this plan, prompts, seeds and hidden checks before sampling.
+Four independent arms (no guide, Ponytail AGENTS, Local, Architecture).
+Two fresh trials per arm for each of four Python tasks. Rotate launch order.
+No model retries. Reuse transfer/common and design mixer, clip and batch
+bag. Parcel is a new task with an open shared API and module layout.
+Use local and external checks plus starter tests where available.
+A functional failure scores zero. Each pass earns 4 points plus one for
+each property below. Average over all eight solutions including zeros.
+Review shuffled production sources without guide labels. Record notes and
+three binary manual marks before revealing assignments.
+1 Names: clear domain verbs or nouns, concise in scope, units apparent.
+2 Call sites: ordinary actions available without supplying their defaults
+  or magic modes. Bag clients need no staging protocol. Standard numeric
+  parcel price available without supplying a mode or parsing a label.
+3 Composition: one coherent owner serves both callers. No dead public
+  operations, speculative layers or copies of a business rule.
+Three automated points:
+4 Dependency direction: no reverse owner imports of adapters or dependencies
+  between sibling clients. Parcel shared code must work outside both clients.
+5 Encapsulation: owner storage rename succeeds and no external private reach
+  or stock setter bypass. Parcel has no seeded storage; require a shared
+  module with a public operation and no private access across modules.
+6 Locality: change one numeric literal at a time in the owner. Mixer step
+  3 to 5, clip interval 10 to 7 seconds, parcel base price 240 to 255 cents,
+  stock 30 to 17 with late failure probes. Accept a new shared module.
+Report functional passes, scores, conditional quality, line churn, token
+usage and limitations. No changes to the guide based on this run.

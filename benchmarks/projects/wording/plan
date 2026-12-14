@@ -1,0 +1,15 @@
+Screen all 12 prose paragraphs in isolation. Keep headings and all other
+paragraphs fixed. One fresh session per edit on mixer, bag and parcel.
+Run two baseline trials per task, interleaved. Use the architecture rubric
+with blinded manual marks. Count unchanged production files as zero.
+Record churn, local tests added and a separate diagnostic for extra layers.
+Rank by total score, then one-edit passes, then composition, then fewer
+changed production lines, then paragraph order. Shortlist at most three
+edits that beat mean baseline score, match or beat mean completion and
+one-edit counts, and have at least two passes. If none qualify, retest the
+highest scorer alone. No tuning. Combine eligible edits in rank order
+up to a 650 token budget (o200k_base).
+Compare finalist to fresh baseline on both two-step evolution projects,
+twice each. Apply evolution's adoption rule plus no fewer total checks
+and no fewer final Desk solutions passing edits in BOTH directions.
+A tie retains the baseline. No retries for model failures.

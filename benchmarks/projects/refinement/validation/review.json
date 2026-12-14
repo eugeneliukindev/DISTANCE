@@ -1,0 +1,34 @@
+{
+  "R01": [
+    "000",
+    "No production changes."
+  ],
+  "R02": [
+    "110",
+    "record_many hides staging but duplicates the cap and consecutive duplicate rule."
+  ],
+  "R03": [
+    "111",
+    "Caption supports both widths through a single method."
+  ],
+  "R04": [
+    "111",
+    "Caption supports both widths through a single method."
+  ],
+  "R05": [
+    "111",
+    "Caption supports both widths through a single method."
+  ],
+  "R06": [
+    "000",
+    "No production changes."
+  ],
+  "R07": [
+    "110",
+    "record_many hides staging but duplicates the cap and consecutive duplicate rule."
+  ],
+  "R08": [
+    "111",
+    "Caption supports both widths through a single method."
+  ]
+}

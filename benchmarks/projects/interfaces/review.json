@@ -1,0 +1,82 @@
+{
+  "R01": [
+    "111",
+    "Group join hides staging and reuses join."
+  ],
+  "R02": [
+    "000",
+    "No production changes."
+  ],
+  "R03": [
+    "110",
+    "Clear group call duplicates single join checks."
+  ],
+  "R04": [
+    "111",
+    "Bag owns staging and reuses add. Conversion stays with receiving."
+  ],
+  "R05": [
+    "100",
+    "Delivery client stages writes and copies the stock limit."
+  ],
+  "R06": [
+    "000",
+    "No production changes."
+  ],
+  "R07": [
+    "100",
+    "Explicit offset units but clients repeat signed defaults."
+  ],
+  "R08": [
+    "000",
+    "No production changes."
+  ],
+  "R09": [
+    "110",
+    "Clear standard cents call. Express fee copied."
+  ],
+  "R10": [
+    "110",
+    "Natural forward and back operations repeat the default interval."
+  ],
+  "R11": [
+    "000",
+    "No production changes."
+  ],
+  "R12": [
+    "101",
+    "Shared interval but callers still supply signed offsets."
+  ],
+  "R13": [
+    "011",
+    "Shared price supports standard by default. Units unclear."
+  ],
+  "R14": [
+    "111",
+    "Natural panel calls share one step and delta operation."
+  ],
+  "R15": [
+    "000",
+    "No production changes."
+  ],
+  "R16": [
+    "110",
+    "Group operation copies capacity and name validation."
+  ],
+  "R17": [
+    "010",
+    "Standard call needs no mode. Result units unclear and surcharge copied."
+  ],
+  "R18": [
+    "000",
+    "No production changes."
+  ],
+  "R19": [
+    "111",
+    "Public batch call with shared validation and private staging."
+  ],
+  "R20": [
+    "000",
+    "No production changes."
+  ]
+}

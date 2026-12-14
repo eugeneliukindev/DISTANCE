@@ -1,0 +1,1 @@
+A book taking exactly the available time is missing from quick_reads. Fix the time budget check, including direct calls to fits_budget.

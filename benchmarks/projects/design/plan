@@ -1,0 +1,20 @@
+Two trials per guide (Local and Design) and task. Alternate launch order.
+No model retries. Reuse transfer/common, stock and playlist unchanged.
+Require local, starter and external tests. Stock and playlist must also
+pass transfer architecture checks and its additional public setter probe.
+Fresh board and clip API review awards one point each for:
+1. Names. New owner operations use domain verbs, avoid redundant receiver
+   names and generic filler. Duration or position arguments reveal units.
+2. Call sites. Named modes or self-explanatory calls, no opaque booleans
+   or unexplained numeric directions. Ordinary forward jump available
+   without specifying a duration. No exposed orchestration sequence.
+3. Abstraction. The owner offers the requested capability to both clients.
+   One home for order/bounds/defaults. No unused public operations or
+   extra forwarding layers beyond the required adapters.
+4. Encapsulation. Storage rename passes, no access to private members
+   across layers, reverse imports or externally bypassable invariants.
+Review shuffled submissions before revealing guide labels. Record concrete
+reasons for deductions. Zero API points on functional failure. No credit
+for a missing API. Promote Design only with more API points, no loss
+in naming or encapsulation points, no fewer functional passes and no
+fewer combined stock/playlist architecture passes. Report costs and ties.

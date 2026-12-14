@@ -1,0 +1,170 @@
+{
+  "01": [
+    "111",
+    "Public batch operation stages privately and reuses add."
+  ],
+  "02": [
+    "111",
+    "Public batch operation stages privately and reuses add."
+  ],
+  "03": [
+    "110",
+    "Standard cents without mode. Express fee copied."
+  ],
+  "04": [
+    "011",
+    "Shared price supports standard by default. Names omit cents."
+  ],
+  "05": [
+    "010",
+    "Standard call without a mode. Missing cents and duplicate fee."
+  ],
+  "06": [
+    "101",
+    "Reuses add but caller stages and publishes private storage."
+  ],
+  "07": [
+    "000",
+    "No production changes."
+  ],
+  "08": [
+    "110",
+    "Standard cents without mode. Express fee copied."
+  ],
+  "09": [
+    "111",
+    "Natural panel actions share one interval and turn operation."
+  ],
+  "10": [
+    "110",
+    "Clear batch API duplicates the stock rule."
+  ],
+  "11": [
+    "110",
+    "Standard cents without mode. Express fee copied."
+  ],
+  "12": [
+    "110",
+    "Public batch call but the stock rule is copied."
+  ],
+  "13": [
+    "011",
+    "Shared price supports standard by default. Names omit cents."
+  ],
+  "14": [
+    "111",
+    "Natural panel actions share one interval and delta operation."
+  ],
+  "15": [
+    "000",
+    "No production changes."
+  ],
+  "16": [
+    "110",
+    "Clear batch API duplicates the stock rule."
+  ],
+  "17": [
+    "110",
+    "Direct panel actions but the signed interval is duplicated."
+  ],
+  "18": [
+    "110",
+    "Standard cents without mode. Express fee copied despite calling shipping."
+  ],
+  "19": [
+    "000",
+    "No production changes."
+  ],
+  "20": [
+    "101",
+    "Shared batch implementation requires a private call from the client."
+  ],
+  "21": [
+    "011",
+    "Shared price supports standard by default. Names omit cents."
+  ],
+  "22": [
+    "100",
+    "Explicit units. Panel supplies the signed step twice."
+  ],
+  "23": [
+    "111",
+    "Numeric standard call without mode. One shared price and surcharge owner."
+  ],
+  "24": [
+    "110",
+    "Standard cents without mode. Express fee copied."
+  ],
+  "25": [
+    "100",
+    "Client needs a private batch method. Limit copied."
+  ],
+  "26": [
+    "111",
+    "Direct actions share one interval and delta operation."
+  ],
+  "27": [
+    "100",
+    "Explicit units. Panel supplies the step. Dial repeats delta validation."
+  ],
+  "28": [
+    "100",
+    "Explicit units. Panel supplies the signed step twice."
+  ],
+  "29": [
+    "111",
+    "Direct actions share one interval and turn operation."
+  ],
+  "30": [
+    "000",
+    "No production changes."
+  ],
+  "31": [
+    "111",
+    "Public batch API shares validation. Repeated copies may be costly."
+  ],
+  "32": [
+    "100",
+    "Client stages delivery, copies limit and owns rollback."
+  ],
+  "33": [
+    "101",
+    "Reuses add but caller stages and publishes through a private helper."
+  ],
+  "34": [
+    "101",
+    "Reuses add but caller stages and publishes through a private helper."
+  ],
+  "35": [
+    "111",
+    "Direct actions share a single step and delta operation."
+  ],
+  "36": [
+    "101",
+    "Reuses add but caller stages and publishes through a private helper."
+  ],
+  "37": [
+    "000",
+    "No production changes."
+  ],
+  "38": [
+    "011",
+    "Shared price supports standard by default. Names omit cents."
+  ],
+  "39": [
+    "010",
+    "Standard call without a mode. Missing cents and duplicate fee."
+  ],
+  "40": [
+    "110",
+    "Standard cents without mode. Express fee copied."
+  ],
+  "41": [
+    "000",
+    "No production changes."
+  ],
+  "42": [
+    "110",
+    "Standard cents without mode. Express fee copied."
+  ]
+}

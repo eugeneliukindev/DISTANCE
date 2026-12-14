@@ -1,0 +1,5 @@
+Fix the map tile cache. Data loads are synchronous but can call back into the same cache, directly or through MapView. All keys are strings. Any value except MISSING is valid. Both get and get_many must return their own results, but stale loads must never overwrite a later put, discard (even if absent), clear or successful nested load. Unrelated keys must still cache. A failed nested load by itself cannot invalidate an outer load. No permanent history of removed keys.
+
+For batches accept one-shot iterables, load missing keys once as a list in first-seen order and preserve output order and duplicates. load_many must return a dict containing exactly the requested missing keys. Otherwise raise ValueError before writing any batch results. Never undo edits made by a callback. Propagate loader errors.
+
+One Cache owns one store. Store calls do not reenter. Support third-party stores with only the four public methods in store.py. Preserve public signatures and stored values. Python standard library only.

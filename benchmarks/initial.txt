@@ -1,0 +1,5 @@
+Standalone coding benchmark. No tools, files or explanation. Return only a single short Python module, no markdown. Public signatures below must work. Three independent changes for a drawing app, using only the standard library. No tests in the answer.
+
+1. Implement parse_point(text) for "x,y" and parse_path(text) for a nonempty ";"-separated list of these points. Return an int tuple or list of tuples respectively. Each coordinate has 1-3 ASCII digits, no whitespace or sign. Malformed strings raise ValueError.
+2. Implement render(text, writer) returning writer.write(text). Always call writer.finish() once afterwards, including on failure. Both methods can raise. Keep the write failure observable as the primary exception when both fail.
+3. Implement a Selection with select(name), remove(name) and names() in insertion order. Duplicates and absent removals do nothing. first() returns the first name or None. Names are strings.

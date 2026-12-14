@@ -1,0 +1,15 @@
+Compare frozen Architecture with Intent on identical seeds, two new
+sessions per guide per task, alternating launch order. No model retries.
+Reuse the architecture benchmark plan and evaluator for clip, mixer, bag
+and parcel. Add roster, a fresh task. One literal edit from 12 to 3 in
+the owner must affect both clients and direct calls including late failure.
+Rename _names inside Roster. Check both adapters for private access and
+imports in the wrong direction. A roster caller needs a public group
+operation, no staging protocol. Check that the normal join rule is shared.
+Review shuffled production diffs before revealing assignments. Freeze
+three manual marks per solution (names, calls, composition). Give zero
+points to a failed submission. Report the two rounds separately.
+Adopt Intent if it matches or beats Architecture on total working runs,
+gains overall on names + calls + encapsulation, scores more points
+overall and does not lose functional passes on the new task. Check
+the new task separately and disclose regressions. No tuning on results.

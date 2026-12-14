@@ -1,0 +1,10 @@
+Coding benchmark. No tools, files, tests or prose in your answer. Return only a small complete Python 3 module, no Markdown. Standard library only.
+
+Existing public behavior:
+def read_csv(text):
+    return [int(x) for x in text.split(',')]
+def largest_csv(text):
+    return max(read_csv(text))
+
+Keep both signatures. Add read_json(text), largest_json(text), and read(text, decode) for custom decoders. CSV uses comma separators, optional surrounding ASCII space only and one or more ASCII decimal digits per field, including leading zeroes. JSON uses a top-level array of actual integers. Every format now requires a nonempty ordered sequence of samples in range 0..255 inclusive. Return a fresh list of integers, or the largest integer for largest_*.
+Custom decode(text) returns an iterable of samples, possibly a one-shot generator. Any exception raised by the custom decoder or iteration is a programming or transport error and must propagate unchanged. Malformed CSV or JSON or invalid decoded samples raise the module's InvalidSamples(ValueError). Keep built-in readers independent. A future change to the shared numeric range should require editing a single decision. Keep external syntax out of shared validation.

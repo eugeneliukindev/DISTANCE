@@ -1,0 +1,5 @@
+Coding benchmark. No tools, files, tests or prose in your answer. Return only the complete Python 3 module, no Markdown. Keep it small. Standard library only.
+
+Implement export(rows, sink, encode) and preview(rows, sink, encode). Both take a one-shot iterable, open a fresh output via sink.open(), then send encode(row) to output.write for each row and return number written. Preview stops after the first two rows without consuming a third. The encoding is arbitrary including falsey output. Use the same lifecycle for both. Don't materialize input.
+
+Even on empty input, commit exactly once via output.commit() after success. On failure before commit completes, call output.abort() exactly once. Always call output.close() exactly once after commit or abort. The sink is borrowed. Any operation including cleanup can raise, including cancellation outside Exception. Propagate the very first error object. Preserve ALL later failures for diagnosis as exception objects on its secondary tuple attribute if any. None of the input exceptions initially has a secondary attribute. All exceptions support attributes.

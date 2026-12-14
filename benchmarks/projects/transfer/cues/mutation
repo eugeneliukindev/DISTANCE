@@ -1,0 +1,8 @@
+
+_real_load = load
+def load(show, rows):
+    before = show.cues()
+    result = _real_load(show, rows)
+    if before != show.cues() and sum(t for _, t in show.cues()) == 90:
+        raise ValueError("budget")
+    return result

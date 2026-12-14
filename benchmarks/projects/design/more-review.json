@@ -1,0 +1,34 @@
+{
+  "b": [
+    "1111",
+    "move(offset_ms) supplies the standard jump on omission. Back negates a named interval from Clip. A named reverse action could hide the sign as well."
+  ],
+  "c": [
+    "1111",
+    "Board names the three actions, keeping clients independent of card storage and ordering mechanics."
+  ],
+  "d": [
+    "1111",
+    "Mixer names both ordinary actions and the signed dial input. The step and each bound have a single definition."
+  ],
+  "e": [
+    "1011",
+    "move(offset_ms) keeps bounds in Clip. The standard forward action requires the caller to supply the interval."
+  ],
+  "h": [
+    "1001",
+    "change_db(delta_db) is clear. The panel hardcodes both steps and Mixer provides no standard actions."
+  ],
+  "i": [
+    "1111",
+    "Board exposes one action per intent and keeps each ordering decision private. The repeated lookup could be shared."
+  ],
+  "j": [
+    "1001",
+    "change_db(delta_db) is clear. Panel supplies 3 and -3. Neither standard action is directly available and no single owner edit changes both."
+  ],
+  "k": [
+    "1101",
+    "louder and quieter read directly and turn accepts delta_db. The step appears twice inside Mixer with opposite signs."
+  ]
+}

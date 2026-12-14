@@ -1,0 +1,34 @@
+{
+  "B": [
+    "1011",
+    "move(offset_ms) exposes units and hides bounds. The caller must supply the standard jump on Clip."
+  ],
+  "C": [
+    "1001",
+    "forward() hides the usual jump. The back client calls move(-10), leaving a numeric direction and a second copy of the default outside Clip."
+  ],
+  "G": [
+    "1111",
+    "Board names the three actions, keeps order private and exposes direct calls to the two clients."
+  ],
+  "I": [
+    "1011",
+    "move(offset_ms) is clear. A Clip client must know the default jump interval to request it. Player owns the only default."
+  ],
+  "L": [
+    "1111",
+    "Both clients delegate a single named action. All ordering decisions stay within Board."
+  ],
+  "N": [
+    "1111",
+    "Named movement on Board hides the offset. Adjacent moves share one implementation. Card lookup repeats."
+  ],
+  "O": [
+    "1111",
+    "Both clients use named Board actions. The three methods repeat the lookup, but each ordering decision stays on Board."
+  ],
+  "P": [
+    "1101",
+    "advance and rewind read well, but both specify the same default separately. Validation also repeats in the remote."
+  ]
+}

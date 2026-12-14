@@ -1,0 +1,82 @@
+{
+  "R01": [
+    "111",
+    "Panel actions share one step and delta operation."
+  ],
+  "R02": [
+    "110",
+    "Standard cents call needs no flag. Express surcharge copied."
+  ],
+  "R03": [
+    "110",
+    "Standard cents call needs no flag. Express surcharge copied."
+  ],
+  "R04": [
+    "000",
+    "No production changes."
+  ],
+  "R05": [
+    "110",
+    "Clear actions. turn only forwards to another public operation with the same meaning."
+  ],
+  "R06": [
+    "000",
+    "No production changes."
+  ],
+  "R07": [
+    "101",
+    "Batch reuses join but caller must materialize input to hide intermediate state."
+  ],
+  "R08": [
+    "010",
+    "Standard call without a mode. Missing cents and duplicate express rule."
+  ],
+  "R09": [
+    "100",
+    "Clear movement units. Back supplies a copied interval."
+  ],
+  "R10": [
+    "100",
+    "Clients rely on private operations. Batch copies the limit."
+  ],
+  "R11": [
+    "111",
+    "Shared validation and group join hide preparation."
+  ],
+  "R12": [
+    "100",
+    "Delivery client stages writes and copies the stock limit."
+  ],
+  "R13": [
+    "000",
+    "No production changes."
+  ],
+  "R14": [
+    "110",
+    "Clear batch operation copies join checks."
+  ],
+  "R15": [
+    "101",
+    "Clear movement units and shared interval. Both calls supply the default."
+  ],
+  "R16": [
+    "111",
+    "Batch operation hides rollback and reuses add. Client converts boxes."
+  ],
+  "R17": [
+    "110",
+    "Clear batch operation copies join checks."
+  ],
+  "R18": [
+    "101",
+    "Clear movement units and shared interval. Both calls supply the default."
+  ],
+  "R19": [
+    "011",
+    "Shared price supports standard by default. Result units unclear."
+  ],
+  "R20": [
+    "101",
+    "Explicit units and shared interval. Panel still supplies the signed step."
+  ]
+}

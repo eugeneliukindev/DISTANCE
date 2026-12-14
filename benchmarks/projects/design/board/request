@@ -1,0 +1,1 @@
+Implement the existing menu and keyboard functions. Move an existing card one position up or down, or to the front for the keyboard shortcut. Preserve the order of the other cards. Return True if moved and False at an edge. A missing card raises ValueError without changing anything. Offer the same capability to other clients of Board. You choose the Board API.

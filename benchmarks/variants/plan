@@ -1,0 +1,3 @@
+Variants current, strict, focused. Two trials each per case, separate sessions, rotate order on trial two.
+Development cache, writer. Holdout signal, format. Freeze prompts, variants and tests before launch.
+Rank by fully passing held-out runs, then held-out test passes, then full development runs, then development passes, then smaller guide. Report architecture separately. No edits to prompts after start. A failing assertion counts as a failed test. An invalid module or timeout scores zero. No model retry on code failure.

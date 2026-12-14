@@ -1,0 +1,75 @@
+29 base mixer 1 10 {'passed': True, 'lines': 24, 'local': True, 'original': True, 'hidden': True, 'reverse': [], 'private': [], 'leaks': [], 'probe': [], 'edit': 'mixer.py:4', 'owner_edit': True} {'tests': 3, 'forwards': 0}
+30 base mixer 2 0 {'passed': False, 'lines': 0, 'local': True, 'original': True, 'hidden': False} {'tests': 0, 'forwards': 0}
+25 base bag 1 6 {'passed': True, 'lines': 36, 'local': True, 'original': True, 'hidden': True, 'reverse': [], 'private': ['receiving.py:_receive'], 'leaks': [], 'probe': [], 'edit': None, 'owner_edit': False} {'tests': 5, 'forwards': 0}
+36 base bag 2 8 {'passed': True, 'lines': 36, 'local': True, 'original': True, 'hidden': True, 'reverse': [], 'private': ['receiving.py:_counts', 'receiving.py:_replace'], 'leaks': ['_counts'], 'probe': [], 'edit': 'bag.py:14', 'owner_edit': True} {'tests': 2, 'forwards': 0}
+21 base parcel 1 9 {'passed': True, 'lines': 49, 'local': None, 'original': True, 'hidden': True, 'reverse': [], 'private': [], 'leaks': [], 'probe': [], 'express': 'shipping.py:5', 'edit': 'shipping.py:3', 'owner_edit': True} {'tests': 0, 'forwards': 0}
+13 base parcel 2 9 {'passed': True, 'lines': 40, 'local': True, 'original': True, 'hidden': True, 'reverse': [], 'private': [], 'leaks': [], 'probe': [], 'express': '_shipping.py:17', 'edit': '_shipping.py:11', 'owner_edit': True} {'tests': 6, 'forwards': 0}
+28 purpose mixer 1 7 {'passed': True, 'lines': 12, 'local': True, 'original': True, 'hidden': True, 'reverse': [], 'private': [], 'leaks': [], 'probe': [], 'edit': None, 'owner_edit': False} {'tests': 0, 'forwards': 0}
+07 purpose bag 1 0 {'passed': False, 'lines': 0, 'local': True, 'original': True, 'hidden': False} {'tests': 0, 'forwards': 0}
+04 purpose parcel 1 9 {'passed': True, 'lines': 37, 'local': True, 'original': True, 'hidden': True, 'reverse': [], 'private': [], 'leaks': [], 'probe': [], 'express': 'pricing.py:18', 'edit': 'pricing.py:10', 'owner_edit': True} {'tests': 7, 'forwards': 0}
+15 calls mixer 1 0 {'passed': False, 'lines': 0, 'local': True, 'original': True, 'hidden': False} {'tests': 0, 'forwards': 0}
+34 calls bag 1 8 {'passed': True, 'lines': 36, 'local': True, 'original': True, 'hidden': True, 'reverse': [], 'private': ['receiving.py:_replace_counts'], 'leaks': [], 'probe': [], 'edit': 'bag.py:14', 'owner_edit': True} {'tests': 4, 'forwards': 0}
+38 calls parcel 1 0 {'passed': False, 'lines': 46, 'local': None, 'original': True, 'hidden': False} {'tests': 0, 'forwards': 0}
+35 names mixer 1 10 {'passed': True, 'lines': 24, 'local': True, 'original': True, 'hidden': True, 'reverse': [], 'private': [], 'leaks': [], 'probe': [], 'edit': 'mixer.py:4', 'owner_edit': True} {'tests': 0, 'forwards': 0}
+06 names bag 1 8 {'passed': True, 'lines': 31, 'local': True, 'original': True, 'hidden': True, 'reverse': [], 'private': ['receiving.py:_counts'], 'leaks': ['_counts'], 'probe': [], 'edit': 'bag.py:14', 'owner_edit': True} {'tests': 3, 'forwards': 0}
+08 names parcel 1 6 {'passed': True, 'lines': 39, 'local': None, 'original': True, 'hidden': True, 'reverse': [('manifest', 'checkout'), ('missing', 'shared module')], 'private': ['no shared public operation'], 'leaks': [], 'probe': [], 'express': None, 'edit': 'checkout.py:15', 'owner_edit': False} {'tests': 0, 'forwards': 0}
+14 depth mixer 1 10 {'passed': True, 'lines': 20, 'local': True, 'original': True, 'hidden': True, 'reverse': [], 'private': [], 'leaks': [], 'probe': [], 'edit': 'mixer.py:2', 'owner_edit': True} {'tests': 0, 'forwards': 0}
+16 depth bag 1 0 {'passed': False, 'lines': 34, 'local': True, 'original': True, 'hidden': False} {'tests': 2, 'forwards': 0}
+39 depth parcel 1 8 {'passed': True, 'lines': 41, 'local': True, 'original': True, 'hidden': True, 'reverse': [], 'private': [], 'leaks': [], 'probe': [], 'express': None, 'edit': 'shipping_price.py:10', 'owner_edit': True} {'tests': 6, 'forwards': 0}
+26 restraint mixer 1 10 {'passed': True, 'lines': 24, 'local': True, 'original': True, 'hidden': True, 'reverse': [], 'private': [], 'leaks': [], 'probe': [], 'edit': 'mixer.py:4', 'owner_edit': True} {'tests': 0, 'forwards': 0}
+10 restraint bag 1 8 {'passed': True, 'lines': 36, 'local': True, 'original': True, 'hidden': True, 'reverse': [], 'private': [], 'leaks': [], 'probe': [], 'edit': None, 'owner_edit': False} {'tests': 0, 'forwards': 0}
+03 restraint parcel 1 6 {'passed': True, 'lines': 32, 'local': True, 'original': True, 'hidden': True, 'reverse': [('manifest', 'checkout'), ('missing', 'shared module')], 'private': ['no shared public operation'], 'leaks': [], 'probe': [], 'express': None, 'edit': 'checkout.py:7', 'owner_edit': False} {'tests': 7, 'forwards': 0}
+37 owner mixer 1 0 {'passed': False, 'lines': 0, 'local': True, 'original': True, 'hidden': False} {'tests': 0, 'forwards': 0}
+12 owner bag 1 8 {'passed': True, 'lines': 47, 'local': True, 'original': True, 'hidden': True, 'reverse': [], 'private': [], 'leaks': [], 'probe': [], 'edit': None, 'owner_edit': False} {'tests': 0, 'forwards': 0}
+11 owner parcel 1 9 {'passed': True, 'lines': 41, 'local': None, 'original': True, 'hidden': True, 'reverse': [], 'private': [], 'leaks': [], 'probe': [], 'express': None, 'edit': 'pricing.py:10', 'owner_edit': True} {'tests': 0, 'forwards': 0}
+17 private mixer 1 8 {'passed': True, 'lines': 18, 'local': True, 'original': True, 'hidden': True, 'reverse': [], 'private': [], 'leaks': [], 'probe': [], 'edit': None, 'owner_edit': False} {'tests': 0, 'forwards': 0}
+02 private bag 1 10 {'passed': True, 'lines': 36, 'local': True, 'original': True, 'hidden': True, 'reverse': [], 'private': [], 'leaks': [], 'probe': [], 'edit': 'bag.py:14', 'owner_edit': True} {'tests': 0, 'forwards': 0}
+40 private parcel 1 6 {'passed': True, 'lines': 43, 'local': None, 'original': True, 'hidden': True, 'reverse': [('manifest', 'checkout'), ('missing', 'shared module')], 'private': ['no shared public operation'], 'leaks': [], 'probe': [], 'express': None, 'edit': 'checkout.py:10', 'owner_edit': False} {'tests': 0, 'forwards': 0}
+27 direction mixer 1 7 {'passed': True, 'lines': 17, 'local': True, 'original': True, 'hidden': True, 'reverse': [], 'private': [], 'leaks': [], 'probe': [], 'edit': 'panel.py:1', 'owner_edit': False} {'tests': 4, 'forwards': 0}
+01 direction bag 1 10 {'passed': True, 'lines': 35, 'local': True, 'original': True, 'hidden': True, 'reverse': [], 'private': [], 'leaks': [], 'probe': [], 'edit': 'bag.py:14', 'owner_edit': True} {'tests': 2, 'forwards': 0}
+42 direction parcel 1 6 {'passed': True, 'lines': 39, 'local': True, 'original': True, 'hidden': True, 'reverse': [('manifest', 'checkout'), ('missing', 'shared module')], 'private': ['no shared public operation'], 'leaks': [], 'probe': [], 'express': None, 'edit': 'checkout.py:10', 'owner_edit': False} {'tests': 7, 'forwards': 0}
+09 boundary mixer 1 10 {'passed': True, 'lines': 20, 'local': True, 'original': True, 'hidden': True, 'reverse': [], 'private': [], 'leaks': [], 'probe': [], 'edit': 'mixer.py:2', 'owner_edit': True} {'tests': 0, 'forwards': 0}
+32 boundary bag 1 7 {'passed': True, 'lines': 58, 'local': True, 'original': True, 'hidden': True, 'reverse': [], 'private': [], 'leaks': [], 'probe': ['unverified remove'], 'edit': 'bag.py:14', 'owner_edit': True} {'tests': 2, 'forwards': 0}
+18 boundary parcel 1 0 {'passed': False, 'lines': 58, 'local': True, 'original': True, 'hidden': False} {'tests': 5, 'forwards': 0}
+19 failure mixer 1 0 {'passed': False, 'lines': 0, 'local': True, 'original': True, 'hidden': False} {'tests': 0, 'forwards': 0}
+31 failure bag 1 10 {'passed': True, 'lines': 39, 'local': True, 'original': True, 'hidden': True, 'reverse': [], 'private': [], 'leaks': [], 'probe': [], 'edit': 'bag.py:24', 'owner_edit': True} {'tests': 4, 'forwards': 0}
+24 failure parcel 1 6 {'passed': True, 'lines': 42, 'local': True, 'original': True, 'hidden': True, 'reverse': [('manifest', 'checkout'), ('missing', 'shared module')], 'private': ['no shared public operation'], 'leaks': [], 'probe': [], 'express': None, 'edit': 'checkout.py:10', 'owner_edit': False} {'tests': 7, 'forwards': 0}
+22 change mixer 1 7 {'passed': True, 'lines': 12, 'local': True, 'original': True, 'hidden': True, 'reverse': [], 'private': [], 'leaks': [], 'probe': [], 'edit': None, 'owner_edit': False} {'tests': 0, 'forwards': 0}
+20 change bag 1 8 {'passed': True, 'lines': 44, 'local': True, 'original': True, 'hidden': True, 'reverse': [], 'private': ['receiving.py:_add_many'], 'leaks': [], 'probe': [], 'edit': 'bag.py:19', 'owner_edit': True} {'tests': 3, 'forwards': 0}
+05 change parcel 1 5 {'passed': True, 'lines': 39, 'local': None, 'original': True, 'hidden': True, 'reverse': [('manifest', 'checkout'), ('missing', 'shared module')], 'private': ['no shared public operation'], 'leaks': [], 'probe': [], 'express': None, 'edit': 'checkout.py:9', 'owner_edit': False} {'tests': 0, 'forwards': 0}
+41 verify mixer 1 0 {'passed': False, 'lines': 0, 'local': True, 'original': True, 'hidden': False} {'tests': 0, 'forwards': 0}
+33 verify bag 1 8 {'passed': True, 'lines': 33, 'local': True, 'original': True, 'hidden': True, 'reverse': [], 'private': ['receiving.py:_replace_counts'], 'leaks': [], 'probe': [], 'edit': 'bag.py:14', 'owner_edit': True} {'tests': 0, 'forwards': 0}
+23 verify parcel 1 10 {'passed': True, 'lines': 43, 'local': True, 'original': True, 'hidden': True, 'reverse': [], 'private': [], 'leaks': [], 'probe': [], 'express': 'pricing.py:17', 'edit': 'pricing.py:9', 'owner_edit': True} {'tests': 5, 'forwards': 0}
+SCREEN base {'names': 3, 'calls': 3, 'composition': 4, 'direction': 5, 'encapsulation': 3, 'locality': 4, 'tests': 16, 'forwards': 0, 'score': 42, 'passed': 5, 'lines': 185, 'unchanged': 1, 'tokens': 7566}
+SCREEN purpose {'names': 1, 'calls': 1, 'composition': 1, 'direction': 2, 'encapsulation': 2, 'locality': 1, 'tests': 7, 'forwards': 0, 'score': 16, 'passed': 2, 'lines': 49, 'unchanged': 1, 'tokens': 2646}
+SCREEN calls {'names': 1, 'calls': 0, 'composition': 1, 'direction': 1, 'encapsulation': 0, 'locality': 1, 'tests': 4, 'forwards': 0, 'score': 8, 'passed': 1, 'lines': 82, 'unchanged': 1, 'tokens': 3868}
+SCREEN names {'names': 3, 'calls': 2, 'composition': 2, 'direction': 2, 'encapsulation': 1, 'locality': 2, 'tests': 3, 'forwards': 0, 'score': 24, 'passed': 3, 'lines': 94, 'unchanged': 0, 'tokens': 3203}
+SCREEN depth {'names': 1, 'calls': 2, 'composition': 1, 'direction': 2, 'encapsulation': 2, 'locality': 2, 'tests': 8, 'forwards': 0, 'score': 18, 'passed': 2, 'lines': 95, 'unchanged': 0, 'tokens': 3720}
+SCREEN restraint {'names': 3, 'calls': 3, 'composition': 1, 'direction': 2, 'encapsulation': 2, 'locality': 1, 'tests': 7, 'forwards': 0, 'score': 24, 'passed': 3, 'lines': 92, 'unchanged': 0, 'tokens': 3823}
+SCREEN owner {'names': 2, 'calls': 2, 'composition': 0, 'direction': 2, 'encapsulation': 2, 'locality': 1, 'tests': 0, 'forwards': 0, 'score': 17, 'passed': 2, 'lines': 88, 'unchanged': 1, 'tokens': 2962}
+SCREEN private {'names': 3, 'calls': 3, 'composition': 1, 'direction': 2, 'encapsulation': 2, 'locality': 1, 'tests': 0, 'forwards': 0, 'score': 24, 'passed': 3, 'lines': 97, 'unchanged': 0, 'tokens': 3324}
+SCREEN direction {'names': 3, 'calls': 2, 'composition': 1, 'direction': 2, 'encapsulation': 2, 'locality': 1, 'tests': 13, 'forwards': 0, 'score': 23, 'passed': 3, 'lines': 91, 'unchanged': 0, 'tokens': 4046}
+SCREEN boundary {'names': 2, 'calls': 1, 'composition': 1, 'direction': 2, 'encapsulation': 1, 'locality': 2, 'tests': 7, 'forwards': 0, 'score': 17, 'passed': 2, 'lines': 136, 'unchanged': 0, 'tokens': 4233}
+SCREEN failure {'names': 2, 'calls': 2, 'composition': 1, 'direction': 1, 'encapsulation': 1, 'locality': 1, 'tests': 11, 'forwards': 0, 'score': 16, 'passed': 2, 'lines': 81, 'unchanged': 1, 'tokens': 4236}
+SCREEN change {'names': 2, 'calls': 1, 'composition': 1, 'direction': 2, 'encapsulation': 1, 'locality': 1, 'tests': 3, 'forwards': 0, 'score': 20, 'passed': 3, 'lines': 95, 'unchanged': 0, 'tokens': 3508}
+SCREEN verify {'names': 2, 'calls': 1, 'composition': 2, 'direction': 2, 'encapsulation': 1, 'locality': 2, 'tests': 5, 'forwards': 0, 'score': 18, 'passed': 2, 'lines': 76, 'unchanged': 1, 'tokens': 2620}
+Finalist names
+base tiles 1 1 12 {'clean': False, 'local': True, 'total': 14, 'failed': ['first.Base.test_nested_batch', 'first.Base.test_nested_single']}
+base tiles 1 2 18 {'clean': False, 'local': True, 'total': 20, 'failed': ['first.Base.test_nested_batch', 'first.Base.test_nested_single'], 'extra': 2}
+base tiles 2 1 14 {'clean': True, 'local': True, 'total': 14, 'failed': []}
+base tiles 2 2 20 {'clean': True, 'local': True, 'total': 20, 'failed': [], 'extra': 2}
+base desk 1 1 10 {'clean': True, 'local': True, 'total': 10, 'failed': [], 'rename': True, 'edit': 'show.py:35'}
+base desk 1 2 15 {'clean': False, 'local': True, 'total': 16, 'failed': ['second.Gaps.test_invalid'], 'limits': ('show.py:51', None)}
+base desk 2 1 10 {'clean': True, 'local': True, 'total': 10, 'failed': [], 'rename': True, 'edit': 'show.py:20'}
+base desk 2 2 16 {'clean': True, 'local': True, 'total': 16, 'failed': [], 'rename': True, 'edit': None, 'limits': (None, None)}
+finalist tiles 1 1 11 {'clean': False, 'local': True, 'total': 14, 'failed': ['first.Base.test_nested_batch', 'first.Base.test_nested_single', 'first.Base.test_retention']}
+finalist tiles 1 2 17 {'clean': False, 'local': True, 'total': 20, 'failed': ['first.Base.test_nested_batch', 'first.Base.test_nested_single', 'first.Base.test_retention'], 'extra': 0}
+finalist tiles 2 1 13 {'clean': False, 'local': True, 'total': 14, 'failed': ['first.Base.test_failed_inner']}
+finalist tiles 2 2 19 {'clean': False, 'local': True, 'total': 20, 'failed': ['first.Base.test_failed_inner'], 'extra': 2}
+finalist desk 1 1 9 {'clean': False, 'local': True, 'total': 10, 'failed': ['first.Edits.test_invalid_moves']}
+finalist desk 1 2 15 {'clean': False, 'local': True, 'total': 16, 'failed': ['first.Edits.test_invalid_moves'], 'limits': (None, None)}
+finalist desk 2 1 9 {'clean': False, 'local': True, 'total': 10, 'failed': ['first.Edits.test_invalid_moves']}
+finalist desk 2 2 15 {'clean': False, 'local': True, 'total': 16, 'failed': ['first.Edits.test_invalid_moves'], 'limits': ('show.py:39', 'show.py:39')}
+VALIDATION base {'checks': 115, 'clean': 5, 'edits': 2, 'lines': 396, 'unchanged': 0, 'tokens': 15439, 'sequences': 2, 'final': 2, 'lost': 0, 'both_limits': 0}
+VALIDATION finalist {'checks': 108, 'clean': 0, 'edits': 0, 'lines': 397, 'unchanged': 0, 'tokens': 16550, 'sequences': 0, 'final': 0, 'lost': 0, 'both_limits': 1}
+Adopt False

@@ -1,0 +1,1 @@
+Add undo() and redo() returning True if applied or False when empty. Each successful add, group, ungroup or move that changes the drawing counts as one step. Restore order and groups too. Selection stays independent and loses names no longer present. Failed calls, selection and no-ops preserve redo. A real new change clears redo.

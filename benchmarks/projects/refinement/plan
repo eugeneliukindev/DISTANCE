@@ -1,0 +1,13 @@
+Use the existing interfaces and architecture scoring on five tasks,
+one fresh run per guide and task. Review anonymous production changes.
+Rank the three edits by total points, then owner edits, then call points,
+then shorter guide. Validate the top edit against current on two new
+tasks with two trials each. Adopt only with more total points in both
+stages and no fewer functional passes or owner edits in either stage.
+No retries or tuning on results.
+History and labels use the same six marks. History needs one public
+restore operation hiding ordering, the history cap and failure handling.
+Labels needs a compact title operation usable without supplying a width.
+One owner edit must change the history cap from 20 to 3 or the default
+width from 24 to 5 while preserving an explicit width. Check private
+storage rename, imports and hidden behavior. Score each pass out of 10.

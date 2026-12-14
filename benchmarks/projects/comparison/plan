@@ -1,0 +1,16 @@
+Compare no guide, Strict, Ponytail AGENTS.md and integrated DISTANCE.
+Two fresh sessions each on small/typo (trivial), small/bug (boundary)
+and batch/bag (ownership, two failure contracts). No model retries.
+Use the small common prompt in all cases. Rotate launch order.
+Check local, starter and hidden tests. Count test edits separately on
+trivial and substantive tasks. Only working solutions can earn credit for
+catching injected faults. Compare the time equality boundary and a stock
+limit boundary, first verifying that hidden checks expose each fault and
+starter tests miss it. Count missing tests as misses. Check private
+storage rename and single rule edit with last-row failure per batch.
+Report tokens, shell calls and production churn. Promote integrated if
+it matches or beats Strict on functional passes per task, robust stock
+runs and detected faults, without extra trivial test edits. Otherwise
+keep Strict and publish the candidate. Treat ties as provisional.
+Inject the stock fault only for delivery (reject a resulting count of
+exactly 30). Direct Bag.add already has a starter test at that boundary.

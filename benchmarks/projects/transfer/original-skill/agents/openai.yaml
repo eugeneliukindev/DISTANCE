@@ -1,0 +1,4 @@
+interface:
+  display_name: "DISTANCE"
+  short_description: "Verify shared rules and ownership across callers"
+  default_prompt: "Use $distance-check to verify that the changed paths share one rule and preserve state on failure."

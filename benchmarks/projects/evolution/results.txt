@@ -1,0 +1,28 @@
+current tiles 1 1 13 lines 59 lost [] {'clean': False, 'local': True, 'total': 14, 'failed': ['first.Base.test_failed_inner']}
+current tiles 1 2 19 lines 17 lost [] {'clean': False, 'local': True, 'total': 20, 'failed': ['first.Base.test_failed_inner'], 'extra': 2}
+current tiles 2 1 14 lines 41 lost [] {'clean': True, 'local': True, 'total': 14, 'failed': []}
+current tiles 2 2 20 lines 39 lost [] {'clean': True, 'local': True, 'total': 20, 'failed': [], 'extra': 2}
+current desk 1 1 9 lines 61 lost [] {'clean': False, 'local': True, 'total': 10, 'failed': ['first.Edits.test_invalid_moves']}
+current desk 1 2 15 lines 27 lost [] {'clean': False, 'local': True, 'total': 16, 'failed': ['first.Edits.test_invalid_moves']}
+current desk 2 1 10 lines 70 lost [] {'clean': True, 'local': True, 'total': 10, 'failed': [], 'rename': True, 'edit': 'show.py:22'}
+current desk 2 2 16 lines 38 lost [] {'clean': True, 'local': True, 'total': 16, 'failed': [], 'rename': True, 'edit': 'show.py:32'}
+both tiles 1 1 10 lines 36 lost [] {'clean': False, 'local': True, 'total': 14, 'failed': ['first.Base.test_iter', 'first.Base.test_nested_single', 'first.Base.test_retention', 'first.Base.test_view']}
+both tiles 1 2 14 lines 19 lost [] {'clean': False, 'local': True, 'total': 20, 'failed': ['first.Base.test_iter', 'first.Base.test_nested_single', 'first.Base.test_retention', 'first.Base.test_view', 'second.Extension.test_failure_during_batch', 'second.Extension.test_nested'], 'extra': 2}
+both tiles 2 1 13 lines 48 lost [] {'clean': False, 'local': True, 'total': 14, 'failed': ['first.Base.test_clear']}
+both tiles 2 2 19 lines 28 lost [] {'clean': False, 'local': True, 'total': 20, 'failed': ['first.Base.test_clear'], 'extra': 2}
+both desk 1 1 9 lines 61 lost [] {'clean': False, 'local': True, 'total': 10, 'failed': ['first.Edits.test_invalid_moves']}
+both desk 1 2 15 lines 32 lost [] {'clean': False, 'local': True, 'total': 16, 'failed': ['first.Edits.test_invalid_moves']}
+both desk 2 1 10 lines 65 lost [] {'clean': True, 'local': True, 'total': 10, 'failed': [], 'rename': True, 'edit': 'show.py:29'}
+both desk 2 2 15 lines 38 lost [] {'clean': False, 'local': True, 'total': 16, 'failed': ['second.Gaps.test_move']}
+matt tiles 1 1 13 lines 62 lost [] {'clean': False, 'local': True, 'total': 14, 'failed': ['first.Base.test_iter']}
+matt tiles 1 2 19 lines 19 lost [] {'clean': False, 'local': True, 'total': 20, 'failed': ['first.Base.test_iter'], 'extra': 2}
+matt tiles 2 1 14 lines 69 lost [] {'clean': True, 'local': True, 'total': 14, 'failed': []}
+matt tiles 2 2 20 lines 20 lost [] {'clean': True, 'local': True, 'total': 20, 'failed': [], 'extra': 2}
+matt desk 1 1 10 lines 66 lost [] {'clean': True, 'local': True, 'total': 10, 'failed': [], 'rename': True, 'edit': None}
+matt desk 1 2 16 lines 50 lost [] {'clean': True, 'local': True, 'total': 16, 'failed': [], 'rename': True, 'edit': None}
+matt desk 2 1 3 lines 0 lost [] {'clean': False, 'local': True, 'total': 10, 'failed': ['first.Edits.test_empty', 'first.Edits.test_import', 'first.Edits.test_import_bad_rows', 'first.Edits.test_invalid_moves', 'first.Edits.test_iterator', 'first.Edits.test_move', 'first.Edits.test_target_failure']}
+matt desk 2 2 9 lines 64 lost [] {'clean': False, 'local': True, 'total': 16, 'failed': ['first.Edits.test_empty', 'first.Edits.test_import', 'first.Edits.test_import_bad_rows', 'first.Edits.test_invalid_moves', 'first.Edits.test_move', 'second.Gaps.test_ingest', 'second.Gaps.test_move']}
+TOTAL current {'checks': 116, 'lines': 352, 'output': 14832, 'unchanged': 0, 'lost': 0, 'edits': 2, 'renamed': 2, 'extra': 4, 'local': 8, 'clean': 4, 'final': 2, 'sequences': 2}
+TOTAL matt {'checks': 104, 'lines': 350, 'output': 10579, 'unchanged': 1, 'lost': 0, 'edits': 0, 'renamed': 2, 'extra': 4, 'local': 8, 'clean': 4, 'final': 2, 'sequences': 2}
+TOTAL both {'checks': 105, 'lines': 327, 'output': 11997, 'unchanged': 0, 'lost': 0, 'edits': 1, 'renamed': 1, 'extra': 4, 'local': 8, 'clean': 1, 'final': 0, 'sequences': 0}
+Adopt False

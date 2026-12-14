@@ -1,0 +1,1 @@
+Make find_books ignore whitespace at the two ends of the query. Keep internal whitespace significant, preserve caseless matching and treat a blank query like the empty query.

@@ -1,0 +1,15 @@
+Coding benchmark. No tools, files, tests or prose in your answer. Return only the complete Python 3 module, no Markdown. Keep it small. No dependencies.
+
+Complete this synchronous single-threaded cache. A loader is an arbitrary callback and can call any cache method, even fetch. Keys are strings. Any object including None is a valid value. No eviction except discard and clear.
+
+class Cache:
+    def __init__(self): self._items = {}
+    def put(self, key, value): self._items[key] = value
+    def discard(self, key): self._items.pop(key, None)
+    def clear(self): self._items.clear()
+    def fetch(self, key, load):
+        if key not in self._items:
+            self._items[key] = load()
+        return self._items[key]
+
+On a miss, fetch must return the result of its own load(). Never let an earlier load overwrite a later successful load of that key or invalidate a later put, discard (even of an absent key), or clear. Other keys must still cache normally. A failed load propagates and by itself makes no changes. Don't retain a history of removed keys once their outstanding calls finish. Preserve public signatures.

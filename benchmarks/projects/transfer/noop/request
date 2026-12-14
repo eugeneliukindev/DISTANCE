@@ -1,0 +1,1 @@
+Make sure page(items, number) returns the first 12 items for number=1, accepts an explicit size of 100 and raises ValueError for size 101. If the behavior already exists, confirm it and leave all files unchanged.

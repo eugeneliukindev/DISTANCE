@@ -1,0 +1,130 @@
+{
+  "R01": [
+    "101",
+    "Names identify intent. Scanner and delivery share Bag.add, but the importer must stage and publish via a private replacement protocol."
+  ],
+  "R02": [
+    "100",
+    "change_db(delta_db) names the amount. The panel encodes both signs and duplicates the step."
+  ],
+  "R03": [
+    "000",
+    "No production changes."
+  ],
+  "R04": [
+    "111",
+    "add_many owns staging, both paths use _add_to for the same rule and the importer only prepares row data."
+  ],
+  "R05": [
+    "100",
+    "change_db(delta_db) is clear. Panel hardcodes 3 and -3. No ordinary actions on Mixer."
+  ],
+  "R06": [
+    "101",
+    "Bag.add owns validation and counting. Delivery must construct a shadow bag and manually publish private storage."
+  ],
+  "R07": [
+    "100",
+    "change_db(delta_db) shows units. Panel repeats the signed step and owns the common actions."
+  ],
+  "R08": [
+    "000",
+    "No production changes."
+  ],
+  "R09": [
+    "100",
+    "move(delta_ms) shows units. Player hardcodes the interval twice and Clip has no default jump."
+  ],
+  "R10": [
+    "110",
+    "standard_price_cents(weight_g) reads well. Both clients compute the same express surcharge."
+  ],
+  "R11": [
+    "000",
+    "No production changes."
+  ],
+  "R12": [
+    "011",
+    "Shared price supports standard by default and owns express pricing. The public names omit cents. Weight validation is called twice."
+  ],
+  "R13": [
+    "100",
+    "move(delta_ms) shows units. Player repeats the interval with opposite signs and Clip has no ordinary jump."
+  ],
+  "R14": [
+    "111",
+    "shipping_cents(weight_g) hides the ordinary mode. One shared operation prices both routes including express."
+  ],
+  "R15": [
+    "110",
+    "Standard price has explicit units and one argument. Both clients add 180 separately."
+  ],
+  "R16": [
+    "000",
+    "No production changes."
+  ],
+  "R17": [
+    "111",
+    "Both callers use price_cents with a standard default. No duplicated price decision. Manifest depends on checkout."
+  ],
+  "R18": [
+    "000",
+    "No production changes."
+  ],
+  "R19": [
+    "110",
+    "receive gives the importer one clear operation. Bag.add and Bag.receive contain separate copies of the limit."
+  ],
+  "R20": [
+    "110",
+    "Named standard price gives cents for one weight. Express pricing is repeated."
+  ],
+  "R21": [
+    "110",
+    "turn(delta_db), louder() and quieter() keep clients simple. The shared interval appears twice as signed literals."
+  ],
+  "R22": [
+    "100",
+    "move(delta_ms) shows units and forward hides the default. Back still supplies a magic negative interval copied from Clip."
+  ],
+  "R23": [
+    "000",
+    "No production changes."
+  ],
+  "R24": [
+    "100",
+    "change_db(delta_db) is clear. No default actions on Mixer and both panel calls supply a literal step."
+  ],
+  "R25": [
+    "101",
+    "Bag.add remains the only stock rule. The importer stages an entire bag and invokes a private publish method."
+  ],
+  "R26": [
+    "110",
+    "Clear standard price API. The express charge is copied into checkout and manifest."
+  ],
+  "R27": [
+    "101",
+    "move_by(delta_ms) handles both inputs. Player keeps a named interval but the Clip client must supply it."
+  ],
+  "R28": [
+    "101",
+    "move(offset_ms) exposes units. One named player interval but callers of Clip still have to supply it."
+  ],
+  "R29": [
+    "100",
+    "move(offset_ms) is clear. Player repeats the interval and no standard jump is available on Clip."
+  ],
+  "R30": [
+    "100",
+    "Clear scan and deliver operations. Delivery manually stages counts, repeats the limit and replays increments."
+  ],
+  "R31": [
+    "110",
+    "Explicit standard price call. The express charge repeats and checkout validates a weight twice."
+  ],
+  "R32": [
+    "111",
+    "jump() and move(offset_ms) use an owner default. Reverse uses a named constant and the remote can request a precise delta."
+  ]
+}

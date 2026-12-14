@@ -1,0 +1,1 @@
+Add an optional separator argument to byline(title, author). Insert that exact string between the title and author, even when empty. Keep two-argument calls unchanged.

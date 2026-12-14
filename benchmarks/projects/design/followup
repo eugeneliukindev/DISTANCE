@@ -1,0 +1,12 @@
+Design scored 13/16 on the API review against Local's 14/16.
+Calls revises the call-site and ownership instructions. Repeat all eight
+tasks for Calls and compare with frozen Local scores under the same plan.
+Add two fresh mixer trials each for Calls and Local. Score with the same
+rubric, expecting both ordinary actions directly on Mixer with no supplied
+interval. The abstraction point requires a single literal edit in Mixer
+changing the default step from 3 to 5 for both panel actions.
+Select Calls if total API points over six solutions improve, names and
+encapsulation do not regress, the original four task types do not lose
+functional or combined robust passes, and both new mixer trials pass
+behavior and score at least as well together as Local. Otherwise keep
+Local as the measured baseline and publish the candidates separately.

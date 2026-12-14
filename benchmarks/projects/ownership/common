@@ -1,0 +1,1 @@
+Implement the request in the current Python project. Keep existing behavior and public signatures. Python standard library only. Write only .py files. Add focused regression tests and run python3 -B -m unittest. Minimize command output. No network, Git or installation. Finish in one sentence.

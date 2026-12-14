@@ -1,0 +1,7 @@
+Standalone coding benchmark. No tools, files or explanation. Return the complete updated Python module only, no markdown or tests. Keep all existing public signatures and behavior except for these changes. Avoid unrelated edits.
+
+1. In both point and path syntax each coordinate now permits an optional leading minus and 1-4 ASCII digits. Still reject spaces, plus signs and malformed strings with ValueError. Add parse_loop(text), returning the same list as parse_path but requiring at least four points and equal first and last points, else ValueError.
+2. Add Selection.rename(old, new). Preserve order and uniqueness. Absent old or identical names do nothing. If old exists and new is already taken by another name, raise ValueError and leave the selection unchanged.
+3. Keep render's contract. If write and finish both fail, the original write exception must propagate and the finish error must remain available for diagnosis.
+
+Existing module:

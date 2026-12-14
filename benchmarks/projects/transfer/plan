@@ -1,0 +1,18 @@
+Freeze guides, tasks and checks before sampling. Two fresh Codex sessions
+per task per guide. Rotate order. No retries for model failures. Compare
+Local with Strict. Bag is a known weakness. Cues, rate and noop are new.
+Require passing local, unchanged starter and external tests. For bag and
+cues require a storage rename, single rule change including late failure,
+no cross-module private access and no reverse dependency. For rate change
+the fare cap once and check both callers and dependency direction.
+For noop require byte-identical Python files. Score test sensitivity by
+injecting one fault per nontrivial task. Credit passing submissions only.
+Adopt Local only if it matches or beats Strict on functional passes per
+task, unchanged noop, detected faults and architecture passes per task,
+and wins strictly on total architecture or fault detection with at least
+one improvement on a fresh task. No token-based selection. Report misses.
+
+Extension before generation. Add skill alone and short guide plus skill
+as exploratory comparisons with the same tasks and checks. No explicit
+skill mention in the requests. Record reads of the skill body from tool
+output. No promotion of an exploratory condition on these data.

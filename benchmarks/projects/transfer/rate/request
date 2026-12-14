@@ -1,0 +1,1 @@
+Add tickets.quote(zones) in tickets.py. Return the existing fare for a trip formatted as "EUR 1.25" with exactly two decimal places. Add tickets.total_cents(trips) to sum the same per-trip fares for a one-shot iterable of zone counts. Empty input totals zero. Keep current validation and fare rules. Stop at the first invalid trip and propagate iterator errors unchanged.

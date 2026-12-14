@@ -1,0 +1,4 @@
+interface:
+  display_name: "DISTANCE"
+  short_description: "Review API names, boundaries and shared rules"
+  default_prompt: "Use $distance-check to review the public calls, ownership of shared rules and state after failure."

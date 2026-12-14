@@ -1,0 +1,1 @@
+Implement the request in this Python snapshot. Use only the standard library. The project uses unittest. Preserve unrelated behavior. Work in the current directory without Git or network. Use pwd && ls -1 . for listing files.
