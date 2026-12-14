@@ -1,0 +1,4 @@
+interface:
+  display_name: "DISTANCE"
+  short_description: "Design clear interfaces and keep code changes local"
+  default_prompt: "Use $distance to design the public calls and keep shared rules in one place."

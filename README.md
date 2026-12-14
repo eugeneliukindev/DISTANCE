@@ -8,6 +8,15 @@ You can see a good boundary in the next change. When a rule changes, you can upd
 
 The principles apply across languages and domains. Choose the layers, directory structure and patterns that fit the problem. Examples use pseudocode.
 
+## Choose one format
+
+Both formats contain the same architecture rules. Each works on its own.
+
+- **Project rules.** Copy [AGENTS.md](AGENTS.md) to your project root to apply DISTANCE by default. If the file exists, merge the rules into it.
+- **Skill.** Copy the [distance folder](skills/distance) to `.agents/skills/distance/` in your project. In Codex, try `$distance Design the public API for importing documents.` You can keep your existing AGENTS.md as it is.
+
+For a separate review of an existing change, see [distance-check](skills/distance-check).
+
 ## Start with the call
 
 Imagine a mixer with two buttons and a dial. Before writing the implementation, put the calls that the panel and dial need side by side.
@@ -350,12 +359,6 @@ The numbers are easy to see. The comment tells the next person why renumbering w
 | Stop halfway with an error | What changed, what stayed open and where is the error? |
 | Read just the call | What else do I have to remember to use it safely? |
 
-## Using DISTANCE with coding agents
-
-> **For coding agents.** Copy [AGENTS.md](AGENTS.md) into your project. If you already have one, merge the instructions and keep your project rules.
-
-**Optional Codex skill.** For a second look at API names, boundaries and failure paths, copy [distance-check](skills/distance-check) into `.agents/skills/distance-check/` in your project. Ask `$distance-check Review the names, boundaries and defaults in the public API.`
-
 ## Sources and experiments
 
 We [tested one change per paragraph](benchmarks/projects/wording/README.md) across the entire guide. The strongest candidate made the units of a return value visible in the name or type. We then tested it against the original on two other projects.
@@ -377,3 +380,7 @@ The [Ponytail comparison](benchmarks/projects/comparison/README.md) checks wheth
 The [source review](docs/sources.md) covers the previous edition and uses its rule numbers. The examples and wording here reflect the author's judgment.
 
 In the [batch experiment](benchmarks/projects/batch/README.md), we changed a rule and checked what happened when only the last item failed. The [other experiments](benchmarks/README.md) cover dependencies, error handling and how much code an agent had to change.
+
+## Maintaining the two formats
+
+Edit the rules in [AGENTS.md](AGENTS.md), then run `python3 scripts/sync_skill.py`. Use `python3 scripts/sync_skill.py --check` to check for differences without writing files.
